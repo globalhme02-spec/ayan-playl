@@ -11,6 +11,61 @@
 
 ## ভাগ ১: v0 প্রম্পট (হুবহু কপি করুন)
 
+### 🔥 প্রফেশনাল সংস্করণ (Real-game feel) — এটা ব্যবহার করুন
+
+```
+Build "Ayan Play" — a professional, international-standard virtual-points casino arcade that feels EXACTLY like a real mobile casino game (Stake / 1xBet style UI), but 100% virtual points. NO real money, NO deposit, NO withdrawal, NO cash-out anywhere.
+
+Language: Bengali (বাংলা) UI with English game names. Mobile-first, dark neon theme.
+Colors: deep indigo bg #0b1026, emerald felt tables, gold #f59e0b for balance/wins, rose for losses.
+
+REAL-GAME FEEL (must have):
+- Animated balance counter that counts up/down smoothly.
+- Win celebration: coin rain animation (coins falling) + "BIG WIN" banner + confetti on big wins.
+- Sound effects via WebAudio: click, coin, win jingle, lose tone. Vibration on mobile wins.
+- Slot reels spin with blur then stop one-by-one with a bounce.
+- Wheel spins with easing and a pointer.
+- Crash: rocket rises while multiplier grows, green cashout button pulses.
+- Cards flip/deal animation for Blackjack/Baccarat.
+- Buttons have press scale animation, disabled states, loading spinners.
+- Toast notifications for wins/losses in Bengali.
+- Recent big wins ticker under header.
+- Smooth page transitions, skeleton loading.
+
+Header (sticky, blurred): gold "A" logo, "Ayan Play", subtitle in Bengali "virtual points arcade, no real money",
+gold coin pill with animated balance, history icon, gold Login button (Bengali label).
+
+Welcome hero: gradient card, gamepad emoji, Bengali welcome title, big gold button "Login and get 1000 points" (Bengali).
+
+Lobby: 2-col grid, 10 rich cards (icon, EN name, BN name, description, gold tag, Play pill):
+Crash (HOT), Slots 200x, Fishing 30s, Spin Wheel 25x, Reaction 5x,
+European Roulette 35:1, Blackjack 21 3:2, Baccarat 8:1, Under/Over 7 4:1, Keno 40 600x.
+
+Every game page:
+- Shared StakeBar: Bengali stake label, minus/plus buttons, big amount input, chips 10/25/50/100/250/500 + red MAX.
+- Big primary button h-14 rounded-2xl with gradient.
+- Result banner (green win / red loss) + coin rain on wins over stake.
+
+Screens:
+- Crash: huge growing multiplier, rocket, live payout preview, pulsing cashout.
+- Slots: 3 white reel boxes, fruit/gem/7 symbols, one-by-one stop.
+- Fishing: animated sea with swimming fish, tap to catch, +points floaters, 30s timer bar.
+- Wheel: conic-gradient 12-segment wheel (0x, 0.5x, 1.5x, 2x, 3x, 5x, 10x, 25x), gold rim, center logo.
+- Reaction: full tap zone red to green, ms display, multiplier tiers.
+- Roulette: emerald felt, pocket circle 0-36 (green/red/black), number grid, dozen/even-money bets.
+- Blackjack: green felt, face-down dealer card, Hit/Stand, total badges.
+- Baccarat: Player/Banker/Tie bets, mod-10 badges, third-card auto.
+- Dice: big dice faces with rolling shake, Under/Exactly/Over 7.
+- Keno: 1-40 pick grid (max 5), sequential ball draw reveal, match glow.
+
+Footer in Bengali: virtual points only, no real-money betting, 18+ entertainment.
+Bottom nav (mobile): Home | Games | History | Profile (Bengali labels).
+Make it pixel-polished, professional, international quality. Bengali copy everywhere.
+```
+
+### আগের সাধারণ প্রম্পট (ব্যাকআপ)
+
+
 ```
 Build "Ayan Play" — a mobile-first virtual-points casino arcade lobby (Bengali UI, dark neon theme).
 100% virtual points only. NO real money, NO deposit, NO withdrawal, NO cash conversion anywhere in the UI.

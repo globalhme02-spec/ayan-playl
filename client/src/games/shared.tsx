@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Coins, Minus, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export const STAKE_PRESETS = [10, 25, 50, 100, 250, 500];
 
@@ -59,6 +59,39 @@ export function ResultBanner({ win, children }: { win: boolean; children: ReactN
   return (
     <div className={`rounded-2xl border px-4 py-3 text-center font-bold ${win ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-rose-400/40 bg-rose-500/15 text-rose-200"}`}>
       {children}
+    </div>
+  );
+}
+
+/** Coin rain celebration when a big win lands. */
+export function CoinRain({ show }: { show: boolean }) {
+  const [coins, setCoins] = useState<number[]>([]);
+  useEffect(() => {
+    if (!show) return;
+    setCoins(Array.from({ length: 24 }, (_, i) => i));
+    const t = setTimeout(() => setCoins([]), 2600);
+    return () => clearTimeout(t);
+  }, [show]);
+  if (!coins.length) return null;
+  return (
+    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+      {coins.map((i) => (
+        <span key={i} className="coin-drop absolute top-[-40px] text-2xl" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 8) * 0.12}s` }}>🪙</span>
+      ))}
+      <style>{`@keyframes coinDrop{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(105vh) rotate(720deg)}}.coin-drop{animation:coinDrop 2.4s ease-in forwards}`}</style>
+    </div>
+  );
+}
+
+/** Celebrate a win: coin sound + optional big-win overlay text. */
+export function WinFlash({ amount, big }: { amount: number; big?: boolean }) {
+  if (amount <= 0) return null;
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+      <div className={`animate-bounce rounded-3xl border-2 px-6 py-4 text-center shadow-2xl backdrop-blur ${big ? "border-amber-300 bg-amber-500/25 text-3xl" : "border-emerald-300 bg-emerald-500/20 text-xl"} font-black text-white`}>
+        {big ? "🏆 BIG WIN! 🏆" : "🎉 WIN!"}
+        <div className="text-amber-300">+{amount.toLocaleString()} পয়েন্ট</div>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 import { HandRow, ResultBanner, StakeBar, type DisplayCard } from "./shared";
+import { playClick, playLose, playWin, vibrate } from "@/lib/sound";
 
 type Props = { balance: number; onBalance: (n: number) => void };
 const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
@@ -33,6 +34,7 @@ export function RouletteGame({ balance, onBalance }: Props) {
       setWinning(r.winning);
       setResult({ payout: r.payout, label: r.label });
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
     } catch (e) {
       clearInterval(iv);
       toast.error(e instanceof Error ? e.message : "স্পিন ব্যর্থ");
@@ -108,6 +110,7 @@ export function BlackjackGame({ balance, onBalance }: Props) {
     setMessage(r.result);
     setPayout(r.payout);
     onBalance(r.balance);
+    if (r.done) { if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose(); }
   };
 
   const deal = async () => {
@@ -201,6 +204,7 @@ export function BaccaratGame({ balance, onBalance }: Props) {
       setWinner(r.winner);
       setPayout(r.payout);
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "খেলা ব্যর্থ"); }
     finally { setBusy(false); }
   };

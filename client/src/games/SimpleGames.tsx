@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ResultBanner, StakeBar } from "./shared";
+import { playClick, playLose, playWin, vibrate } from "@/lib/sound";
 
 type Props = { balance: number; onBalance: (n: number) => void };
 
@@ -63,7 +64,7 @@ export function CrashGame({ balance, onBalance }: Props) {
       setCrashAt(r.crashPoint);
       setWon(r.cashedOut);
       setPhase("done");
-      if (r.cashedOut) toast.success(`ক্যাশ আউট! +${r.payout} পয়েন্ট`);
+      if (r.cashedOut) { playWin(); vibrate(120); toast.success(`ক্যাশ আউট! +${r.payout} পয়েন্ট`); } else { playLose(); vibrate(60); }
     } catch (e) { toast.error(e instanceof Error ? e.message : "ক্যাশ আউট ব্যর্থ"); setPhase("done"); }
   };
 
@@ -112,6 +113,7 @@ export function SlotsGame({ balance, onBalance }: Props) {
       setReels(r.reels);
       setResult({ label: r.label, payout: r.payout, mult: r.multiplier });
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) { playClick(); } else playLose();
     } catch (e) {
       clearInterval(iv);
       toast.error(e instanceof Error ? e.message : "স্পিন ব্যর্থ");
@@ -158,6 +160,7 @@ export function WheelGame({ balance, onBalance }: Props) {
       await new Promise((res) => setTimeout(res, 3200));
       setResult({ label: r.label, payout: r.payout });
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "স্পিন ব্যর্থ"); }
     finally { setSpinning(false); }
   };
@@ -216,6 +219,7 @@ export function ReactionGame({ balance, onBalance }: Props) {
       const r = await mut.mutateAsync({ stake, ms });
       setResult({ ms: r.ms, payout: r.payout, mult: r.multiplier });
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(120); } else playClick();
     } catch (e) { toast.error(e instanceof Error ? e.message : "ব্যর্থ"); }
   };
 

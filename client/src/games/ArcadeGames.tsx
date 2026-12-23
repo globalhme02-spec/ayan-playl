@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ResultBanner, StakeBar } from "./shared";
+import { playCoin, playLose, playWin, vibrate } from "@/lib/sound";
 
 type Props = { balance: number; onBalance: (n: number) => void };
 
@@ -27,6 +28,7 @@ export function DiceGame({ balance, onBalance }: Props) {
       setDice([r.d1, r.d2]);
       setResult({ total: r.total, payout: r.payout });
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playCoin(); else playLose();
     } catch (e) {
       clearInterval(iv);
       toast.error(e instanceof Error ? e.message : "রোল ব্যর্থ");
@@ -88,6 +90,7 @@ export function KenoGame({ balance, onBalance }: Props) {
       setMatches(r.matches);
       setPayout(r.payout);
       onBalance(r.balance);
+      if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playCoin(); else playLose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "খেলা ব্যর্থ"); }
     finally { setBusy(false); }
   };
@@ -216,7 +219,7 @@ export function FishingGame({ balance, onBalance }: Props) {
       const id = Date.now() + Math.random();
       setFloaters((fl) => [...fl, { id, x: fx, y: fy, text: r.hit ? `+${r.payout}` : "মিস!", good: r.hit }]);
       setTimeout(() => setFloaters((fl) => fl.filter((x) => x.id !== id)), 900);
-      if (r.hit) {
+      if (r.hit) { playCoin(); vibrate(40);
         setFishes((fs) => fs.map((x) => (x.id === f.id ? { ...x, x: 8 + Math.random() * 84, y: 8 + Math.random() * 76 } : x)));
       }
     } catch (e) { toast.error(e instanceof Error ? e.message : "শিকার ব্যর্থ"); }
