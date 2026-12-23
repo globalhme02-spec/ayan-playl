@@ -1,0 +1,96 @@
+import { Button } from "@/components/ui/button";
+import { Coins, Minus, Plus } from "lucide-react";
+import type { ReactNode } from "react";
+
+export const STAKE_PRESETS = [10, 25, 50, 100, 250, 500];
+
+export function StakeBar({
+  stake, setStake, disabled, balance,
+}: {
+  stake: number;
+  setStake: (n: number) => void;
+  disabled?: boolean;
+  balance: number;
+}) {
+  const clamp = (n: number) => Math.max(10, Math.min(10000, Math.round(n) || 10));
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+      <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
+        <span className="flex items-center gap-1 font-semibold tracking-wide">
+          <Coins className="h-4 w-4 text-amber-400" /> বেট পয়েন্ট (STAKE)
+        </span>
+        <span>ব্যালান্স: <b className="text-amber-300">{balance.toLocaleString()}</b></span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button type="button" size="icon" variant="secondary" disabled={disabled}
+          onClick={() => setStake(clamp(stake - 10))} className="h-11 w-11 rounded-xl bg-white/10 text-white hover:bg-white/20">
+          <Minus className="h-5 w-5" />
+        </Button>
+        <input
+          value={stake}
+          disabled={disabled}
+          inputMode="numeric"
+          onChange={(e) => setStake(clamp(Number(e.target.value.replace(/[^0-9]/g, ""))))}
+          className="h-11 w-full rounded-xl border border-amber-400/40 bg-slate-900 text-center text-lg font-bold text-amber-200 outline-none"
+        />
+        <Button type="button" size="icon" variant="secondary" disabled={disabled}
+          onClick={() => setStake(clamp(stake + 10))} className="h-11 w-11 rounded-xl bg-white/10 text-white hover:bg-white/20">
+          <Plus className="h-5 w-5" />
+        </Button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {STAKE_PRESETS.map((p) => (
+          <button key={p} type="button" disabled={disabled}
+            onClick={() => setStake(p)}
+            className={`rounded-full px-3 py-1 text-xs font-bold transition ${stake === p ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-200 hover:bg-white/20"}`}>
+            {p}
+          </button>
+        ))}
+        <button type="button" disabled={disabled} onClick={() => setStake(clamp(balance))}
+          className="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-200 hover:bg-rose-500/30">
+          MAX
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ResultBanner({ win, children }: { win: boolean; children: ReactNode }) {
+  return (
+    <div className={`rounded-2xl border px-4 py-3 text-center font-bold ${win ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-rose-400/40 bg-rose-500/15 text-rose-200"}`}>
+      {children}
+    </div>
+  );
+}
+
+export type DisplayCard = { rank: string; suit: string; value: number };
+export const cardLabel = (c: DisplayCard) => `${c.rank}${c.suit}`;
+
+export function PlayingCard({ card, faceDown }: { card?: DisplayCard; faceDown?: boolean }) {
+  if (faceDown || !card) {
+    return <div className="flex h-16 w-12 items-center justify-center rounded-lg border-2 border-amber-300/60 bg-gradient-to-br from-indigo-700 to-indigo-900 text-lg shadow">🂠</div>;
+  }
+  const red = card.suit === "♥" || card.suit === "♦";
+  return (
+    <div className={`flex h-16 w-12 flex-col items-center justify-center rounded-lg border bg-white shadow ${red ? "border-red-200 text-red-600" : "border-slate-300 text-slate-900"}`}>
+      <span className="text-base font-black leading-none">{card.rank}</span>
+      <span className="text-lg leading-none">{card.suit}</span>
+    </div>
+  );
+}
+
+export function HandRow({ label, cards, total, hideSecond }: { label: string; cards: DisplayCard[]; total?: string; hideSecond?: boolean }) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-200">
+        {label}
+        {total !== undefined && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black text-slate-950">{total}</span>}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {cards.map((c, i) => (
+          <PlayingCard key={i} card={c} faceDown={hideSecond && i === 1} />
+        ))}
+      </div>
+    </div>
+  );
+}

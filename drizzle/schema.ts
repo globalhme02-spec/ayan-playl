@@ -27,4 +27,41 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/** Virtual-points wallet — one row per user. Points only, never real money. */
+export const wallets = mysqlTable("wallets", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  balance: int("balance").notNull().default(1000),
+  lastRefillDate: varchar("lastRefillDate", { length: 10 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Wallet = typeof wallets.$inferSelect;
+
+/** Every settled game round. */
+export const gameRounds = mysqlTable("game_rounds", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  game: varchar("game", { length: 32 }).notNull(),
+  stake: int("stake").notNull(),
+  payout: int("payout").notNull().default(0),
+  detail: text("detail"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type GameRound = typeof gameRounds.$inferSelect;
+
+/** Open blackjack hand, persisted so an interrupted hand can be resumed. */
+export const blackjackHands = mysqlTable("blackjack_hands", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  stake: int("stake").notNull(),
+  playerCards: text("playerCards").notNull(),
+  dealerCards: text("dealerCards").notNull(),
+  deck: text("deck").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type BlackjackHand = typeof blackjackHands.$inferSelect;
