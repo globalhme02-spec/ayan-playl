@@ -37,7 +37,7 @@ export function RouletteGame({ balance, onBalance }: Props) {
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
     } catch (e) {
       clearInterval(iv);
-      toast.error(e instanceof Error ? e.message : "স্পিন ব্যর্থ");
+      toast.error(e instanceof Error ? e.message : "Spin failed");
     } finally { setSpinning(false); }
   };
 
@@ -57,7 +57,7 @@ export function RouletteGame({ balance, onBalance }: Props) {
             {winning === null ? "🎡" : winning}
           </div>
           <div className="text-sm text-slate-300">
-            <p className="font-bold text-white">{spinning ? "ঘুরছে..." : winning !== null ? (winning === 0 ? "সবুজ 0" : REDS.has(winning) ? `লাল ${winning}` : `কালো ${winning}`) : "বেট বেছে স্পিন করুন"}</p>
+            <p className="font-bold text-white">{spinning ? "Spinning…" : winning !== null ? (winning === 0 ? "Green 0" : REDS.has(winning) ? `Red ${winning}` : `Black ${winning}`) : "Choose a bet and spin"}</p>
             <p className="text-xs text-slate-400">European · single zero 0–36</p>
           </div>
         </div>
@@ -67,17 +67,17 @@ export function RouletteGame({ balance, onBalance }: Props) {
               className={`rounded-md py-1.5 text-xs font-bold ${pocketClass(n)} ${bet === n ? "ring-2 ring-amber-300 ring-offset-1 ring-offset-slate-900" : "opacity-90 hover:opacity-100"}`}>{n}</button>
           ))}
         </div>
-        <p className="mt-1 text-center text-[11px] text-slate-400">সরাসরি নম্বর = 35:1 · নম্বরে ট্যাপ করে বেছে নিন</p>
+        <p className="mt-1 text-center text-[11px] text-slate-400">Straight-up pays 35:1 · tap a number to select it</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        {betBtn("🔴 লাল", "red", "1:1")}{betBtn("⚫ কালো", "black", "1:1")}{betBtn("0", 0, "35:1")}
-        {betBtn("জোড়", "even", "1:1")}{betBtn("বেজোড়", "odd", "1:1")}{betBtn("1–18", "low", "1:1")}
-        {betBtn("ডজন 1", "dozen1", "2:1")}{betBtn("19–36", "high", "1:1")}{betBtn("ডজন 2", "dozen2", "2:1")}
-        {betBtn("ডজন 3", "dozen3", "2:1")}
+        {betBtn("🔴 Red", "red", "1:1")}{betBtn("⚫ Black", "black", "1:1")}{betBtn("0", 0, "35:1")}
+        {betBtn("Even", "even", "1:1")}{betBtn("Odd", "odd", "1:1")}{betBtn("1–18", "low", "1:1")}
+        {betBtn("1st dozen", "dozen1", "2:1")}{betBtn("19–36", "high", "1:1")}{betBtn("2nd dozen", "dozen2", "2:1")}
+        {betBtn("3rd dozen", "dozen3", "2:1")}
       </div>
-      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎉 ${result.label} — +${result.payout} পয়েন্ট!` : result.payout > 0 ? `${result.label} — +${result.payout} পয়েন্ট` : `😢 ${result.label} — জয় হয়নি`}</ResultBanner>}
+      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎉 ${result.label} — +${result.payout} points!` : result.payout > 0 ? `${result.label} — +${result.payout} points` : `😢 ${result.label} — no win`}</ResultBanner>}
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={spinning} />
-      <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-emerald-500 text-lg font-black text-white hover:bg-emerald-400">🎡 স্পিন করুন</Button>
+      <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-emerald-500 text-lg font-black text-white hover:bg-emerald-400">🎡 Spin</Button>
     </div>
   );
 }
@@ -116,19 +116,19 @@ export function BlackjackGame({ balance, onBalance }: Props) {
   const deal = async () => {
     setBusy(true);
     try { apply(await dealMut.mutateAsync({ stake })); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "ডিল ব্যর্থ"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Deal failed"); }
     finally { setBusy(false); }
   };
   const hit = async () => {
     setBusy(true);
     try { apply(await hitMut.mutateAsync()); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Hit ব্যর্থ"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Hit failed"); }
     finally { setBusy(false); }
   };
   const stand = async () => {
     setBusy(true);
     try { apply(await standMut.mutateAsync()); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Stand ব্যর্থ"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Stand failed"); }
     finally { setBusy(false); }
   };
   const resume = () => {
@@ -140,11 +140,11 @@ export function BlackjackGame({ balance, onBalance }: Props) {
     setDealerShown(String(h.dealerShown));
     setStake(h.stake);
     setDone(false);
-    setMessage("আগের হাত রিজিউম করা হয়েছে");
+    setMessage("Previous hand resumed");
   };
   const forfeit = async () => {
-    try { const r = await forfeitMut.mutateAsync(); onBalance(r.balance); setDone(true); setPlayer([]); setDealer([]); setMessage("হাত ছেড়ে দেওয়া হয়েছে"); await utils.games.blackjackResume.invalidate(); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "ব্যর্থ"); }
+    try { const r = await forfeitMut.mutateAsync(); onBalance(r.balance); setDone(true); setPlayer([]); setDealer([]); setMessage("Hand forfeited"); await utils.games.blackjackResume.invalidate(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Action failed"); }
   };
 
   return (
@@ -152,23 +152,23 @@ export function BlackjackGame({ balance, onBalance }: Props) {
       <div className="space-y-4 rounded-3xl border border-emerald-400/20 bg-gradient-to-b from-emerald-900/80 to-slate-950 p-4">
         {resumeQ.data && done && (
           <div className="flex items-center justify-between rounded-xl bg-amber-400/15 px-3 py-2 text-sm">
-            <span className="text-amber-200">একটি অসমাপ্ত হাত আছে ({resumeQ.data.stake} পয়েন্ট)</span>
+            <span className="text-amber-200">An unfinished hand is available ({resumeQ.data.stake} points)</span>
             <div className="flex gap-1.5">
-              <Button size="sm" onClick={resume} className="bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">রিজিউম</Button>
-              <Button size="sm" variant="ghost" onClick={forfeit} className="text-rose-300 hover:bg-white/10">ছাড়ুন</Button>
+              <Button size="sm" onClick={resume} className="bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">Resume</Button>
+              <Button size="sm" variant="ghost" onClick={forfeit} className="text-rose-300 hover:bg-white/10">Forfeit</Button>
             </div>
           </div>
         )}
-        <HandRow label="ডিলার" cards={dealer} total={done ? dealerShown || undefined : dealerShown || undefined} hideSecond={!done} />
-        {dealer.length === 0 && <p className="text-sm text-slate-400">ডিল দিয়ে খেলা শুরু করুন</p>}
-        <HandRow label="আপনি" cards={player} total={playerTotal || undefined} />
+        <HandRow label="Dealer" cards={dealer} total={done ? dealerShown || undefined : dealerShown || undefined} hideSecond={!done} />
+        {dealer.length === 0 && <p className="text-sm text-slate-400">Deal to start playing</p>}
+        <HandRow label="You" cards={player} total={playerTotal || undefined} />
       </div>
-      {message && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${message} — +${payout} পয়েন্ট!` : payout > 0 ? `${message} — +${payout} পয়েন্ট ফেরত` : message}</ResultBanner>}
-      <p className="text-center text-xs text-slate-400">Blackjack 3:2 · ডিলার সব 17-তে দাঁড়ায় · পেজ রিলোড হলেও হাত রিজিউম করা যায়</p>
+      {message && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${message} — +${payout} points!` : payout > 0 ? `${message} — +${payout} points returned` : message}</ResultBanner>}
+      <p className="text-center text-xs text-slate-400">Blackjack pays 3:2 · dealer stands on all 17s · resume your hand after a reload</p>
       {done ? (
         <>
           <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={busy} />
-          <Button onClick={deal} disabled={busy} className="h-14 w-full rounded-2xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300">🃏 ডিল করুন</Button>
+          <Button onClick={deal} disabled={busy} className="h-14 w-full rounded-2xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300">🃏 Deal</Button>
         </>
       ) : (
         <div className="grid grid-cols-2 gap-2">
@@ -205,7 +205,7 @@ export function BaccaratGame({ balance, onBalance }: Props) {
       setPayout(r.payout);
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "খেলা ব্যর্থ"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Game failed"); }
     finally { setBusy(false); }
   };
 
@@ -219,16 +219,16 @@ export function BaccaratGame({ balance, onBalance }: Props) {
   return (
     <div className="space-y-3">
       <div className="space-y-4 rounded-3xl border border-emerald-400/20 bg-gradient-to-b from-emerald-900/80 to-slate-950 p-4">
-        <HandRow label={`ব্যাংকার ${winner === "banker" ? "🏆" : ""}`} cards={banker} total={bVal !== null ? String(bVal) : undefined} />
-        {banker.length === 0 && <p className="text-sm text-slate-400">বেট বেছে “খেলুন” চাপুন — তৃতীয় কার্ড নিয়ম স্বয়ংক্রিয়</p>}
-        <HandRow label={`প্লেয়ার ${winner === "player" ? "🏆" : ""}`} cards={player} total={pVal !== null ? String(pVal) : undefined} />
+        <HandRow label={`Banker ${winner === "banker" ? "🏆" : ""}`} cards={banker} total={bVal !== null ? String(bVal) : undefined} />
+        {banker.length === 0 && <p className="text-sm text-slate-400">Choose a bet and play — third-card rules are applied automatically</p>}
+        <HandRow label={`Player ${winner === "player" ? "🏆" : ""}`} cards={player} total={pVal !== null ? String(pVal) : undefined} />
       </div>
-      {winner && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${winner === "tie" ? "টাই" : winner === "player" ? "প্লেয়ার" : "ব্যাংকার"} জিতল — +${payout} পয়েন্ট!` : payout > 0 ? `${winner} — +${payout} পয়েন্ট` : `😢 ${winner === "tie" ? "টাই" : winner === "player" ? "প্লেয়ার" : "ব্যাংকার"} জিতল — আবার চেষ্টা করুন`}</ResultBanner>}
+      {winner && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${winner === "tie" ? "Tie" : winner === "player" ? "Player" : "Banker"} wins — +${payout} points!` : payout > 0 ? `${winner} — +${payout} points` : `😢 ${winner === "tie" ? "Tie" : winner === "player" ? "Player" : "Banker"} wins — try again`}</ResultBanner>}
       <div className="grid grid-cols-3 gap-2">
-        {betBtn("প্লেয়ার", "player", "1:1")}{betBtn("ব্যাংকার", "banker", "1:1 −5%")}{betBtn("টাই", "tie", "8:1")}
+        {betBtn("Player", "player", "1:1")}{betBtn("Banker", "banker", "0.95:1 net")}{betBtn("Tie", "tie", "8:1")}
       </div>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={busy} />
-      <Button onClick={play} disabled={busy} className="h-14 w-full rounded-2xl bg-emerald-500 text-lg font-black text-white hover:bg-emerald-400">🃏 খেলুন (Punto Banco)</Button>
+      <Button onClick={play} disabled={busy} className="h-14 w-full rounded-2xl bg-emerald-500 text-lg font-black text-white hover:bg-emerald-400">🃏 Deal (Punto Banco)</Button>
     </div>
   );
 }

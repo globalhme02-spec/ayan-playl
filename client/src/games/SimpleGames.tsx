@@ -52,7 +52,7 @@ export function CrashGame({ balance, onBalance }: Props) {
           return p;
         });
       }, 25000);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "বেট হয়নি"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not place stake"); }
   };
 
   const cashout = async () => {
@@ -64,8 +64,8 @@ export function CrashGame({ balance, onBalance }: Props) {
       setCrashAt(r.crashPoint);
       setWon(r.cashedOut);
       setPhase("done");
-      if (r.cashedOut) { playWin(); vibrate(120); toast.success(`ক্যাশ আউট! +${r.payout} পয়েন্ট`); } else { playLose(); vibrate(60); }
-    } catch (e) { toast.error(e instanceof Error ? e.message : "ক্যাশ আউট ব্যর্থ"); setPhase("done"); }
+      if (r.cashedOut) { playWin(); vibrate(120); toast.success(`Cashed out! +${r.payout} points`); } else { playLose(); vibrate(60); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Cash out failed"); setPhase("done"); }
   };
 
   return (
@@ -75,18 +75,18 @@ export function CrashGame({ balance, onBalance }: Props) {
           {phase === "idle" ? "🚀" : `${mult.toFixed(2)}x`}
         </div>
         <p className="mt-1 text-sm text-slate-400">
-          {phase === "idle" && "স্টার্ট চাপুন — ক্র্যাশের আগেই ক্যাশ আউট করুন!"}
-          {phase === "running" && "এখনই ক্যাশ আউট করুন!"}
-          {phase === "done" && (won ? `জিতেছেন! ক্র্যাশ ছিল ${crashAt?.toFixed(2)}x` : `ক্র্যাশ ${crashAt?.toFixed(2)}x — আবার চেষ্টা করুন`)}
+          {phase === "idle" && "Start the round — cash out before the crash!"}
+          {phase === "running" && "Cash out now!"}
+          {phase === "done" && (won ? `You won! Crash point: ${crashAt?.toFixed(2)}x` : `Crashed at ${crashAt?.toFixed(2)}x — try again`)}
         </p>
-        {phase === "running" && <p className="mt-1 text-lg font-bold text-emerald-300">+{Math.floor(stake * mult)} পয়েন্ট</p>}
+        {phase === "running" && <p className="mt-1 text-lg font-bold text-emerald-300">+{Math.floor(stake * mult)} points</p>}
       </div>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={phase === "running"} />
       {phase !== "running" ? (
-        <Button onClick={start} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300">🚀 লঞ্চ করুন</Button>
+        <Button onClick={start} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300">🚀 Launch round</Button>
       ) : (
         <Button onClick={cashout} disabled={cashoutMut.isPending} className="h-14 w-full animate-pulse rounded-2xl bg-emerald-500 text-lg font-black text-white hover:bg-emerald-400">
-          💰 ক্যাশ আউট {mult.toFixed(2)}x
+          💰 Cash out {mult.toFixed(2)}x
         </Button>
       )}
     </div>
@@ -116,7 +116,7 @@ export function SlotsGame({ balance, onBalance }: Props) {
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) { playClick(); } else playLose();
     } catch (e) {
       clearInterval(iv);
-      toast.error(e instanceof Error ? e.message : "স্পিন ব্যর্থ");
+      toast.error(e instanceof Error ? e.message : "Spin failed");
     } finally { setSpinning(false); }
   };
 
@@ -127,10 +127,10 @@ export function SlotsGame({ balance, onBalance }: Props) {
           <div key={i} className={`flex h-24 w-20 items-center justify-center rounded-2xl border-2 bg-white text-5xl shadow-lg ${spinning ? "animate-bounce border-amber-300" : "border-white/30"}`}>{s}</div>
         ))}
       </div>
-      <p className="text-center text-xs text-slate-400">৩টি একই সিম্বল = বড় জয় · যেকোনো পেয়ার = 1.5x · 💎💎💎 = 75x · 7️⃣7️⃣7️⃣ = 200x</p>
-      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎉 ${result.label} — +${result.payout} পয়েন্ট!` : result.payout > 0 ? `${result.label} — +${result.payout} পয়েন্ট` : "😢 জয় হয়নি — আবার স্পিন করুন"}</ResultBanner>}
+      <p className="text-center text-xs text-slate-400">Three matching symbols win big · any pair pays 1.5x · 💎💎💎 = 75x · 7️⃣7️⃣7️⃣ = 200x</p>
+      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎉 ${result.label} — +${result.payout} points!` : result.payout > 0 ? `${result.label} — +${result.payout} points` : "😢 No win — spin again"}</ResultBanner>}
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={spinning} />
-      <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-lg font-black text-slate-950 hover:brightness-110">🎰 স্পিন করুন</Button>
+      <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-lg font-black text-slate-950 hover:brightness-110">🎰 Spin</Button>
     </div>
   );
 }
@@ -161,7 +161,7 @@ export function WheelGame({ balance, onBalance }: Props) {
       setResult({ label: r.label, payout: r.payout });
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "স্পিন ব্যর্থ"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Spin failed"); }
     finally { setSpinning(false); }
   };
 
@@ -180,9 +180,9 @@ export function WheelGame({ balance, onBalance }: Props) {
         </div>
         <div className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-amber-300 bg-slate-900 text-xl font-black text-amber-300">AP</div>
       </div>
-      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎡 ${result.label} — +${result.payout} পয়েন্ট!` : result.payout > 0 ? `${result.label} — +${result.payout} পয়েন্ট ফেরত` : "😢 0x — আবার ঘোরান"}</ResultBanner>}
+      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎡 ${result.label} — +${result.payout} points!` : result.payout > 0 ? `${result.label} — +${result.payout} points returned` : "😢 0x — spin again"}</ResultBanner>}
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={spinning} />
-      <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-gradient-to-r from-pink-500 to-amber-400 text-lg font-black text-white hover:brightness-110">🎡 হুইল ঘোরান</Button>
+      <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-gradient-to-r from-pink-500 to-amber-400 text-lg font-black text-white hover:brightness-110">🎡 Spin the wheel</Button>
     </div>
   );
 }
@@ -220,11 +220,11 @@ export function ReactionGame({ balance, onBalance }: Props) {
       setResult({ ms: r.ms, payout: r.payout, mult: r.multiplier });
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(120); } else playClick();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "ব্যর্থ"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Action failed"); }
   };
 
   const bg = phase === "waiting" ? "bg-rose-600" : phase === "ready" ? "bg-emerald-500" : "bg-slate-800";
-  const label = phase === "idle" ? "⚡ শুরু করুন\nসবুজ হলেই দ্রুত ট্যাপ!" : phase === "waiting" ? "🔴 অপেক্ষা করুন...\nতাড়াহুড়ো করবেন না!" : phase === "ready" ? "🟢 এখন ট্যাপ করুন!" : phase === "early" ? "😬 খুব তাড়াতাড়ি!\nআবার শুরু করুন" : "⚡ আবার খেলুন";
+  const label = phase === "idle" ? "⚡ Start\nTap as soon as it turns green!" : phase === "waiting" ? "🔴 Wait...\nDon’t tap too early!" : phase === "ready" ? "🟢 TAP NOW!" : phase === "early" ? "😬 Too early!\nTry again" : "⚡ Play again";
 
   return (
     <div className="space-y-3">
@@ -233,7 +233,7 @@ export function ReactionGame({ balance, onBalance }: Props) {
         {label}
         {phase === "done" && result && <span className="mt-2 text-lg font-bold">{result.ms}ms — {result.mult}x</span>}
       </button>
-      {result && <ResultBanner win={result.payout > stake}>⚡ {result.ms}ms রিঅ্যাকশন — {result.payout > stake ? `+${result.payout} পয়েন্ট জিতেছেন!` : `+${result.payout} পয়েন্ট ফেরত`}</ResultBanner>}
+      {result && <ResultBanner win={result.payout > stake}>⚡ Reaction time: {result.ms}ms — {result.payout > stake ? `won ${result.payout} points!` : `${result.payout} points returned`}</ResultBanner>}
       <p className="text-center text-xs text-slate-400">≤180ms = 5x · ≤250ms = 3x · ≤350ms = 2x · ≤500ms = 1.5x</p>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={phase === "waiting" || phase === "ready"} />
     </div>

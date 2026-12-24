@@ -17,9 +17,9 @@ export function StakeBar({
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
       <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
         <span className="flex items-center gap-1 font-semibold tracking-wide">
-          <Coins className="h-4 w-4 text-amber-400" /> বেট পয়েন্ট (STAKE)
+          <Coins className="h-4 w-4 text-amber-400" /> Stake points
         </span>
-        <span>ব্যালান্স: <b className="text-amber-300">{balance.toLocaleString()}</b></span>
+        <span>Balance: <b className="text-amber-300">{balance.toLocaleString()}</b></span>
       </div>
       <div className="flex items-center gap-2">
         <Button type="button" size="icon" variant="secondary" disabled={disabled}
@@ -90,7 +90,7 @@ export function WinFlash({ amount, big }: { amount: number; big?: boolean }) {
     <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
       <div className={`animate-bounce rounded-3xl border-2 px-6 py-4 text-center shadow-2xl backdrop-blur ${big ? "border-amber-300 bg-amber-500/25 text-3xl" : "border-emerald-300 bg-emerald-500/20 text-xl"} font-black text-white`}>
         {big ? "🏆 BIG WIN! 🏆" : "🎉 WIN!"}
-        <div className="text-amber-300">+{amount.toLocaleString()} পয়েন্ট</div>
+        <div className="text-amber-300">+{amount.toLocaleString()} points</div>
       </div>
     </div>
   );

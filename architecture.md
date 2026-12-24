@@ -1,24 +1,16 @@
 # Ayan Play — Architecture & Design
 
-## Stack
-- Web app (web-db-user template): React 19 + Vite client, Express + tRPC server, MySQL via Drizzle.
-- Auth: Manus OAuth (platform), `protectedProcedure` for wallet/game mutations.
-- State: `wallets` (balance, last refill), `game_rounds` (history), `blackjack_hands` (open-hand recovery). All in MySQL.
+## Stack and authoritative game state
+The app uses React 19 and Vite on the client, Express and tRPC on the server, and MySQL through Drizzle. Manus OAuth identifies players. Protected tRPC procedures own wallet, round, refill, and blackjack-hand operations; the client displays server responses and does not determine payouts.
 
-## Server logic (`server/games/engine.ts`)
-Pure, testable game functions: RNG helpers, crash point, slots spin, wheel spin, roulette, blackjack hand math + dealer play, baccarat tableau, dice, keno paytable, reaction multiplier. Routers validate stake, debit/credit wallet in transactions, record rounds. Blackjack hit/stand endpoints operate on persisted hand state.
+## Game routes
+The lobby is `/`. Each of the ten game experiences has a stable, independently openable route under `/games/<game-id>` (Crash, Slots, Fishing, Wheel, Reaction, Roulette, Blackjack, Baccarat, Dice, Keno). The same shared game components render from the lobby and a direct URL. `client/public/manus-routes.json` documents all primary routes.
 
-## Client (`client/src`)
-- `pages/Home.tsx` — lobby + wallet header + history + daily refill.
-- `games/` — one component per game, shared `StakeBar` and `GameShell`.
-- Dark neon casino theme, mobile-first, Bengali/English labels.
+## Client structure
+`client/src/pages/Home.tsx` hosts the lobby, wallet summary, history, and game route selection. `client/src/games/` contains the ten game screens and shared stake/card/result UI. `client/src/lib/sound.ts` provides optional Web Audio effects and mobile haptics. All player-facing strings and metadata are English-only.
 
-## Design
-- **Movement:** Midnight neon arcade — deep indigo felt, gold accents, glowing chips.
-- **Principles:** Felt-dark surfaces, gold = points/money moments, big tappable controls, instant result feedback.
-- **Color:** Indigo-950 background, emerald felt tables, amber-400 gold for balance/wins, rose for losses.
-- **Layout:** Sticky balance header, 2-col game grid on mobile, bottom history sheet.
-- **Signature:** Gold coin balance pill, glowing win banners, felt-green table cards.
-- **Typography:** System rounded sans, bold tabular numbers for balance/multipliers.
-- **Brand essence:** "Ayan Play — খেলো, জিতো পয়েন্ট, মজা করো" (play, win points, have fun — virtual only).
-- **Signature color:** Amber gold `#f59e0b` on deep indigo.
+## Visual design
+Midnight neon arcade: deep indigo surfaces with emerald felt on table games, amber-gold accents for virtual points and wins, and rose accents for losses. The mobile layout uses a compact sticky balance header, a two-column game lobby, large touch targets, clear contrast, and focused game screens. Motion is crisp but restrained and honors reduced-motion preferences. The brand is confident, clear, and transparent: “Ayan Play — play for virtual points, just for fun.”
+
+## Boundaries
+This is a game-like virtual-points simulation, not a real-money gambling product. It has no deposits, withdrawals, cash conversion, or redeemable prizes. Audio and vibration are optional browser capabilities and may be unavailable on some devices.

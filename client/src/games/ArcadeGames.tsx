@@ -31,7 +31,7 @@ export function DiceGame({ balance, onBalance }: Props) {
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playCoin(); else playLose();
     } catch (e) {
       clearInterval(iv);
-      toast.error(e instanceof Error ? e.message : "রোল ব্যর্থ");
+      toast.error(e instanceof Error ? e.message : "Roll failed");
     } finally { setRolling(false); }
   };
 
@@ -49,15 +49,15 @@ export function DiceGame({ balance, onBalance }: Props) {
           <span className={`text-8xl leading-none text-white ${rolling ? "animate-bounce" : ""}`}>{DICE_FACE[dice[0]]}</span>
           <span className={`text-8xl leading-none text-white ${rolling ? "animate-bounce" : ""}`}>{DICE_FACE[dice[1]]}</span>
         </div>
-        <p className="mt-2 text-lg font-bold text-amber-300">মোট = {dice[0] + dice[1]}</p>
+        <p className="mt-2 text-lg font-bold text-amber-300">Total: {dice[0] + dice[1]}</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        {betBtn("Under 7", "under", "2–6 জিতলে 1:1")}{betBtn("Exactly 7", "seven", "7 হলে 4:1")}{betBtn("Over 7", "over", "8–12 জিতলে 1:1")}
+        {betBtn("Under 7", "under", "2–6 pays 1:1")}{betBtn("Exactly 7", "seven", "7 pays 4:1")}{betBtn("Over 7", "over", "8–12 pays 1:1")}
       </div>
-      <p className="text-center text-xs text-slate-400">7 এলে Under/Over বেটে স্টেক ফেরত (push)</p>
-      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎲 মোট ${result.total} — +${result.payout} পয়েন্ট!` : result.payout > 0 ? `মোট ${result.total} — পুশ, +${result.payout} পয়েন্ট ফেরত` : `😢 মোট ${result.total} — জয় হয়নি`}</ResultBanner>}
+      <p className="text-center text-xs text-slate-400">A total of 7 returns your stake on Under/Over (push)</p>
+      {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎲 Total ${result.total} — +${result.payout} points!` : result.payout > 0 ? `Total ${result.total} — push, +${result.payout} points returned` : `😢 Total ${result.total} — no win`}</ResultBanner>}
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={rolling} />
-      <Button onClick={roll} disabled={rolling} className="h-14 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-amber-400 text-lg font-black text-white hover:brightness-110">🎲 ডাইস ঘোরান</Button>
+      <Button onClick={roll} disabled={rolling} className="h-14 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-amber-400 text-lg font-black text-white hover:brightness-110">🎲 Roll dice</Button>
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function KenoGame({ balance, onBalance }: Props) {
   };
 
   const play = async () => {
-    if (picks.length === 0) { toast.error("অন্তত ১টি নম্বর বেছে নিন"); return; }
+    if (picks.length === 0) { toast.error("Choose at least one number"); return; }
     setBusy(true);
     setDrawn([]);
     try {
@@ -91,14 +91,14 @@ export function KenoGame({ balance, onBalance }: Props) {
       setPayout(r.payout);
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playCoin(); else playLose();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "খেলা ব্যর্থ"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Game failed"); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="space-y-3">
       <div className="rounded-3xl border border-white/10 bg-gradient-to-b from-slate-800 to-slate-950 p-4">
-        <p className="mb-2 text-sm font-semibold text-slate-200">নম্বর বেছে নিন (১–৫টি) · বেছে নেওয়া: <span className="text-amber-300">{picks.length}/5</span></p>
+        <p className="mb-2 text-sm font-semibold text-slate-200">Choose 1–5 numbers · Selected: <span className="text-amber-300">{picks.length}/5</span></p>
         <div className="grid grid-cols-8 gap-1.5">
           {Array.from({ length: 40 }, (_, i) => i + 1).map((n) => {
             const picked = picks.includes(n);
@@ -113,7 +113,7 @@ export function KenoGame({ balance, onBalance }: Props) {
         </div>
         {drawn.length > 0 && (
           <div className="mt-3">
-            <p className="mb-1 text-xs font-semibold text-slate-400">ড্র (10টি):</p>
+            <p className="mb-1 text-xs font-semibold text-slate-400">Draw (10 numbers):</p>
             <div className="flex flex-wrap gap-1.5">
               {drawn.map((n) => (
                 <span key={n} className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-black ${picks.includes(n) ? "bg-emerald-400 text-slate-950" : "bg-rose-500/80 text-white"}`}>{n}</span>
@@ -121,11 +121,11 @@ export function KenoGame({ balance, onBalance }: Props) {
             </div>
           </div>
         )}
-        <p className="mt-2 text-[11px] text-slate-400">পে-টেবিল: 5টি পিকে 5 মিললে 600x · 3টি পিকে 3 মিললে 45x · 1টি পিকে 1 মিললে 3x</p>
+        <p className="mt-2 text-[11px] text-slate-400">Paytable: 5 picks + 5 matches = 600x · 3 picks + 3 matches = 45x · 1 pick + 1 match = 3x</p>
       </div>
-      {matches !== null && !busy && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${matches}টি মিলেছে — +${payout} পয়েন্ট!` : payout > 0 ? `${matches}টি মিলেছে — +${payout} পয়েন্ট` : `😢 ${matches}টি মিলেছে — আবার চেষ্টা করুন`}</ResultBanner>}
+      {matches !== null && !busy && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${matches} matches — +${payout} points!` : payout > 0 ? `${matches} matches — +${payout} points` : `😢 ${matches} matches — try again`}</ResultBanner>}
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={busy} />
-      <Button onClick={play} disabled={busy || picks.length === 0} className="h-14 w-full rounded-2xl bg-gradient-to-r from-emerald-500 to-amber-400 text-lg font-black text-white hover:brightness-110">🔢 Keno খেলুন</Button>
+      <Button onClick={play} disabled={busy || picks.length === 0} className="h-14 w-full rounded-2xl bg-gradient-to-r from-emerald-500 to-amber-400 text-lg font-black text-white hover:brightness-110">🔢 Play Keno</Button>
     </div>
   );
 }
@@ -192,8 +192,8 @@ export function FishingGame({ balance, onBalance }: Props) {
       setTimeLeft(30);
       setPlaying(true);
       playingRef.current = true;
-      toast.success("শিকার শুরু! মাছে ট্যাপ করুন 🎣");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "শুরু হয়নি"); }
+      toast.success("Fishing started! Tap a fish 🎣");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not start"); }
   };
 
   const finish = async () => {
@@ -203,7 +203,7 @@ export function FishingGame({ balance, onBalance }: Props) {
     try {
       const r = await endMut.mutateAsync();
       onBalance(r.balance);
-      toast.success(r.totalPayout >= r.stake ? `🎣 সেশন শেষ: +${r.totalPayout} পয়েন্ট আয়!` : `🎣 সেশন শেষ: +${r.totalPayout} পয়েন্ট (স্টেক ${r.stake})`);
+      toast.success(r.totalPayout >= r.stake ? `🎣 Session ended: +${r.totalPayout} points earned!` : `🎣 Session ended: +${r.totalPayout} points (stake ${r.stake})`);
     } catch { /* session may already be recorded */ }
   };
 
@@ -217,12 +217,12 @@ export function FishingGame({ balance, onBalance }: Props) {
       onBalance(r.balance);
       setEarned(r.totalPayout);
       const id = Date.now() + Math.random();
-      setFloaters((fl) => [...fl, { id, x: fx, y: fy, text: r.hit ? `+${r.payout}` : "মিস!", good: r.hit }]);
+      setFloaters((fl) => [...fl, { id, x: fx, y: fy, text: r.hit ? `+${r.payout}` : "Miss!", good: r.hit }]);
       setTimeout(() => setFloaters((fl) => fl.filter((x) => x.id !== id)), 900);
       if (r.hit) { playCoin(); vibrate(40);
         setFishes((fs) => fs.map((x) => (x.id === f.id ? { ...x, x: 8 + Math.random() * 84, y: 8 + Math.random() * 76 } : x)));
       }
-    } catch (e) { toast.error(e instanceof Error ? e.message : "শিকার ব্যর্থ"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Catch failed"); }
   };
 
   return (
@@ -230,8 +230,8 @@ export function FishingGame({ balance, onBalance }: Props) {
       <div data-sea className="relative h-72 overflow-hidden rounded-3xl border border-cyan-400/30 bg-gradient-to-b from-cyan-500/40 via-sky-700/60 to-slate-950">
         <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-slate-950/50 px-3 py-2 text-sm font-bold text-white">
           <span>⏱ {timeLeft}s</span>
-          <span className="text-amber-300">আয়: +{earned}</span>
-          <span>🎣 {stake} পয়েন্ট সেশন</span>
+          <span className="text-amber-300">Earned: +{earned}</span>
+          <span>🎣 {stake} point session</span>
         </div>
         {playing ? fishes.map((f) => (
           <button key={f.id} type="button" onClick={(ev) => void tapFish(f, ev)}
@@ -242,8 +242,8 @@ export function FishingGame({ balance, onBalance }: Props) {
         )) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-white">
             <span className="text-6xl">🎣</span>
-            <p className="font-bold">৩০ সেকেন্ডে যত বেশি মাছ ধরুন!</p>
-            <p className="text-sm text-slate-300">🐠5 · 🐟10 · 🐡25 · 🦈60 · 🐳150 (× স্টেক/100)</p>
+            <p className="font-bold">Catch as many fish as you can in 30 seconds!</p>
+            <p className="text-sm text-slate-300">🐠5 · 🐟10 · 🐡25 · 🦈60 · 🐳150 (× stake/100)</p>
           </div>
         )}
         {floaters.map((f) => (
@@ -252,11 +252,11 @@ export function FishingGame({ balance, onBalance }: Props) {
         ))}
       </div>
       {playing ? (
-        <Button onClick={() => void finish()} className="h-14 w-full rounded-2xl bg-rose-500 text-lg font-black text-white hover:bg-rose-400">⏹ সেশন শেষ করুন</Button>
+        <Button onClick={() => void finish()} className="h-14 w-full rounded-2xl bg-rose-500 text-lg font-black text-white hover:bg-rose-400">⏹ End session</Button>
       ) : (
         <>
           <StakeBar stake={stake} setStake={setStake} balance={balance} />
-          <Button onClick={() => void start()} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-lg font-black text-white hover:brightness-110">🎣 শিকার শুরু করুন (30s)</Button>
+          <Button onClick={() => void start()} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-lg font-black text-white hover:brightness-110">🎣 Start fishing (30s)</Button>
         </>
       )}
     </div>

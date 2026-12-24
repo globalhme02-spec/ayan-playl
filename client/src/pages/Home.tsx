@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { startLogin } from "@/const";
 import { ArrowLeft, Coins, Gift, History, LogIn, Trophy } from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { CrashGame, ReactionGame, SlotsGame, WheelGame } from "../games/SimpleGames";
 import { BaccaratGame, BlackjackGame, RouletteGame } from "../games/TableGames";
@@ -10,21 +11,22 @@ import { DiceGame, FishingGame, KenoGame } from "../games/ArcadeGames";
 
 type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno";
 
-const GAMES: { id: GameId; name: string; bn: string; icon: string; tag: string; desc: string; grad: string }[] = [
-  { id: "crash", name: "Crash", bn: "ক্র্যাশ", icon: "🚀", tag: "HOT", desc: "বেড়ে ওঠা মাল্টিপ্লায়ার — সময়মতো ক্যাশ আউট!", grad: "from-rose-500/30 to-orange-500/10" },
-  { id: "slots", name: "Slots", bn: "স্লটস", icon: "🎰", tag: "200x", desc: "৩টি সিম্বল মিলিয়ে বড় জয়", grad: "from-amber-500/30 to-yellow-500/10" },
-  { id: "fishing", name: "Fishing", bn: "ফিশিং", icon: "🎣", tag: "30s", desc: "চলমান মাছে ট্যাপ করে পয়েন্ট কামান", grad: "from-cyan-500/30 to-sky-500/10" },
-  { id: "wheel", name: "Spin Wheel", bn: "স্পিন হুইল", icon: "🎡", tag: "25x", desc: "১২ সেগমেন্টের ভাগ্যের চাকা", grad: "from-pink-500/30 to-fuchsia-500/10" },
-  { id: "reaction", name: "Reaction Arcade", bn: "রিঅ্যাকশন", icon: "⚡", tag: "5x", desc: "কত দ্রুত ট্যাপ করতে পারেন?", grad: "from-emerald-500/30 to-lime-500/10" },
-  { id: "roulette", name: "European Roulette", bn: "রুলেট", icon: "🎡", tag: "35:1", desc: "Single-zero 0–36 · লাল/কালো/নম্বর বেট", grad: "from-emerald-600/30 to-teal-500/10" },
-  { id: "blackjack", name: "Blackjack 21", bn: "ব্ল্যাকজ্যাক", icon: "🃏", tag: "3:2", desc: "Hit / Stand · ডিলারকে হারান", grad: "from-slate-500/30 to-slate-700/10" },
-  { id: "baccarat", name: "Baccarat", bn: "ব্যাকারা", icon: "🎴", tag: "8:1", desc: "Punto Banco · তৃতীয় কার্ড নিয়মসহ", grad: "from-violet-500/30 to-purple-500/10" },
-  { id: "dice", name: "Under / Over 7", bn: "ডাইস", icon: "🎲", tag: "4:1", desc: "দুই ডাইস · ৭-এ পুশ", grad: "from-blue-500/30 to-indigo-500/10" },
-  { id: "keno", name: "Keno 40", bn: "কেনো", icon: "🔢", tag: "600x", desc: "১–৪০ থেকে ১–৫টি নম্বর বেছে নিন", grad: "from-teal-500/30 to-emerald-500/10" },
+const GAMES: { id: GameId; name: string; icon: string; tag: string; desc: string; grad: string }[] = [
+  { id: "crash", name: "Crash", icon: "🚀", tag: "HOT", desc: "Ride the rising multiplier and cash out in time.", grad: "from-rose-500/30 to-orange-500/10" },
+  { id: "slots", name: "Slots", icon: "🎰", tag: "200x", desc: "Match three symbols for a big win.", grad: "from-amber-500/30 to-yellow-500/10" },
+  { id: "fishing", name: "Fishing", icon: "🎣", tag: "30s", desc: "Tap swimming fish to earn points.", grad: "from-cyan-500/30 to-sky-500/10" },
+  { id: "wheel", name: "Spin Wheel", icon: "🎡", tag: "25x", desc: "Spin a 12-segment multiplier wheel.", grad: "from-pink-500/30 to-fuchsia-500/10" },
+  { id: "reaction", name: "Reaction Arcade", icon: "⚡", tag: "5x", desc: "How fast can you react?", grad: "from-emerald-500/30 to-lime-500/10" },
+  { id: "roulette", name: "European Roulette", icon: "🎡", tag: "35:1", desc: "Single-zero 0–36 · red, black, and number bets.", grad: "from-emerald-600/30 to-teal-500/10" },
+  { id: "blackjack", name: "Blackjack 21", icon: "🃏", tag: "3:2", desc: "Hit or Stand · play against the dealer.", grad: "from-slate-500/30 to-slate-700/10" },
+  { id: "baccarat", name: "Baccarat Punto Banco", icon: "🎴", tag: "8:1", desc: "Player, Banker, or Tie · third-card rules.", grad: "from-violet-500/30 to-purple-500/10" },
+  { id: "dice", name: "Under / Over 7", icon: "🎲", tag: "4:1", desc: "Two dice · a total of 7 pushes Under/Over bets.", grad: "from-blue-500/30 to-indigo-500/10" },
+  { id: "keno", name: "Keno 40", icon: "🔢", tag: "600x", desc: "Choose 1–5 numbers from 1–40.", grad: "from-teal-500/30 to-emerald-500/10" },
 ];
 
 export default function Home() {
-  const [active, setActive] = useState<GameId | null>(null);
+  const [location, setLocation] = useLocation();
+  const active = GAMES.find((g) => location === `/games/${g.id}`)?.id ?? null;
   const [showHistory, setShowHistory] = useState(false);
   const utils = trpc.useUtils();
 
@@ -42,8 +44,8 @@ export default function Home() {
     try {
       const r = await refillMut.mutateAsync();
       onBalance(r.balance);
-      toast.success(`🎁 +${r.amount} পয়েন্ট ফ্রি বোনাস যোগ হয়েছে!`);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "রিফিল ব্যর্থ"); }
+      toast.success(`🎁 ${r.amount} free points added!`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Refill failed"); }
   };
 
   const game = GAMES.find((g) => g.id === active);
@@ -54,13 +56,13 @@ export default function Home() {
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1026]/95 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3">
           {active ? (
-            <Button size="icon" variant="ghost" onClick={() => setActive(null)} className="text-white hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></Button>
+            <Button size="icon" variant="ghost" onClick={() => setLocation("/")} className="text-white hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></Button>
           ) : (
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-lg font-black text-slate-950">A</span>
           )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-black leading-tight">{active ? `${game?.icon} ${game?.name}` : "Ayan Play"}</h1>
-            <p className="truncate text-[11px] text-slate-400">{active ? game?.desc : "ভার্চুয়াল পয়েন্ট আর্কেড · কোনো আসল টাকা নয়"}</p>
+            <p className="truncate text-[11px] text-slate-400">{active ? game?.desc : "Virtual points arcade · no real money"}</p>
           </div>
           {meQ.data ? (
             <>
@@ -68,13 +70,13 @@ export default function Home() {
                 <Coins className="h-4 w-4 text-amber-400" />
                 <span className="font-black tabular-nums text-amber-300">{balance.toLocaleString()}</span>
               </div>
-              <Button size="icon" variant="ghost" onClick={() => setShowHistory((s) => !s)} className="text-white hover:bg-white/10" title="হিস্টরি">
+              <Button size="icon" variant="ghost" onClick={() => setShowHistory((s) => !s)} className="text-white hover:bg-white/10" title="History">
                 <History className="h-5 w-5" />
               </Button>
             </>
           ) : (
             <Button onClick={() => startLogin()} className="rounded-full bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">
-              <LogIn className="mr-1 h-4 w-4" /> লগইন
+              <LogIn className="mr-1 h-4 w-4" /> Sign in
             </Button>
           )}
         </div>
@@ -85,15 +87,15 @@ export default function Home() {
           <div className="space-y-4">
             <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-500/20 to-rose-500/10 p-6 text-center">
               <div className="text-6xl">🎮</div>
-              <h2 className="mt-3 text-2xl font-black">Ayan Play-এ স্বাগতম!</h2>
+              <h2 className="mt-3 text-2xl font-black">Welcome to Ayan Play!</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-slate-300">
-                ১০টি আসল নিয়মের গেম খেলুন সম্পূর্ণ ভার্চুয়াল পয়েন্টে। লগইন করলেই পেয়ে যাবেন <b className="text-amber-300">১,০০০ ফ্রি পয়েন্ট</b> —
-                কোনো ডিপোজিট, কোনো আসল টাকা, কোনো ঝামেলা নেই।
+                Play 10 distinct games with real-rule-inspired gameplay using virtual points only. Sign in to receive <b className="text-amber-300">1,000 free points</b> —
+                no deposits, no real money, just for fun.
               </p>
               <Button onClick={() => startLogin()} className="mt-4 h-13 rounded-2xl bg-amber-400 px-8 py-3 text-base font-black text-slate-950 hover:bg-amber-300">
-                <LogIn className="mr-2 h-5 w-5" /> লগইন করে ১,০০০ পয়েন্ট নিন
+                <LogIn className="mr-2 h-5 w-5" /> Sign in for 1,000 points
               </Button>
-              <p className="mt-3 text-xs text-slate-400">লগইন করতে সমস্যা হলে এই পেজটি নতুন ট্যাবে খুলে লগইন করুন।</p>
+              <p className="mt-3 text-xs text-slate-400">If sign-in does not work here, open this page in a new browser tab.</p>
             </div>
             <LobbyGrid onPick={() => startLogin()} loggedIn={false} />
           </div>
@@ -101,7 +103,7 @@ export default function Home() {
           <div className="space-y-3">
             {walletQ.data?.canRefill && (
               <button type="button" onClick={refill} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 font-black text-slate-950 hover:brightness-110">
-                <Gift className="h-5 w-5" /> ফ্রি রিফিল: +500 পয়েন্ট নিন
+                <Gift className="h-5 w-5" /> Claim +500 free points
               </button>
             )}
             {active === "crash" && <CrashGame balance={balance} onBalance={onBalance} />}
@@ -118,25 +120,25 @@ export default function Home() {
         ) : (
           <div className="space-y-4">
             <div className="rounded-3xl border border-white/10 bg-gradient-to-r from-indigo-600/40 to-amber-500/20 p-5">
-              <p className="text-sm text-slate-300">স্বাগতম, <b className="text-white">{meQ.data.name ?? "খেলোয়াড়"}</b> 👋</p>
+              <p className="text-sm text-slate-300">Welcome, <b className="text-white">{meQ.data.name ?? "Player"}</b> 👋</p>
               <div className="mt-1 flex items-end gap-2">
                 <span className="text-4xl font-black tabular-nums text-amber-300">{balance.toLocaleString()}</span>
-                <span className="pb-1 text-sm text-slate-300">পয়েন্ট</span>
+                <span className="pb-1 text-sm text-slate-300">points</span>
               </div>
               {walletQ.data?.canRefill ? (
                 <Button onClick={refill} disabled={refillMut.isPending} className="mt-3 rounded-full bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">
-                  <Gift className="mr-1 h-4 w-4" /> আজকের ফ্রি +500 পয়েন্ট নিন
+                  <Gift className="mr-1 h-4 w-4" /> Claim today’s +500 free points
                 </Button>
               ) : (
-                <p className="mt-2 text-xs text-slate-400">ব্যালান্স ৫০০-এর নিচে নামলে প্রতিদিন ফ্রি +500 পয়েন্ট পাবেন।</p>
+                <p className="mt-2 text-xs text-slate-400">Claim +500 free points once per day when your balance falls below 500.</p>
               )}
             </div>
 
             {showHistory && (
               <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
-                <h3 className="mb-2 flex items-center gap-2 font-bold"><Trophy className="h-4 w-4 text-amber-400" /> সাম্প্রতিক রাউন্ড</h3>
-                {historyQ.isPending ? <p className="text-sm text-slate-400">লোড হচ্ছে...</p>
-                  : !historyQ.data?.length ? <p className="text-sm text-slate-400">এখনো কোনো রাউন্ড নেই — একটি গেম খেলুন!</p>
+                <h3 className="mb-2 flex items-center gap-2 font-bold"><Trophy className="h-4 w-4 text-amber-400" /> Recent rounds</h3>
+                {historyQ.isPending ? <p className="text-sm text-slate-400">Loading…</p>
+                  : !historyQ.data?.length ? <p className="text-sm text-slate-400">No rounds yet — play a game to get started!</p>
                   : (
                     <ul className="divide-y divide-white/5">
                       {historyQ.data.map((r) => (
@@ -156,14 +158,14 @@ export default function Home() {
               </div>
             )}
 
-            <LobbyGrid onPick={(id) => setActive(id)} loggedIn />
+            <LobbyGrid onPick={(id) => setLocation(`/games/${id}`)} loggedIn />
           </div>
         )}
       </main>
 
       <footer className="mx-auto max-w-3xl px-4 pb-8 text-center text-[11px] leading-relaxed text-slate-500">
-        Ayan Play সম্পূর্ণ ভার্চুয়াল পয়েন্টের গেম — আসল টাকার বাজি, ডিপোজিট, উইথড্র বা নগদ রূপান্তর নেই।
-        পয়েন্টের কোনো আর্থিক মূল্য নেই। 18+ বিনোদনের জন্য।
+        Ayan Play uses virtual points only — no real-money betting, deposits, withdrawals, or cash conversion.
+        Points have no monetary value. 18+ entertainment only.
       </footer>
     </div>
   );
@@ -172,7 +174,7 @@ export default function Home() {
 function LobbyGrid({ onPick, loggedIn }: { onPick: (id: GameId) => void; loggedIn: boolean }) {
   return (
     <div>
-      <h2 className="mb-2 text-base font-black">🎲 গেম বেছে নিন <span className="text-xs font-normal text-slate-400">(10টি গেম)</span></h2>
+      <h2 className="mb-2 text-base font-black">🎲 Choose a game <span className="text-xs font-normal text-slate-400">(10 games)</span></h2>
       <div className="grid grid-cols-2 gap-3">
         {GAMES.map((g) => (
           <button key={g.id} type="button" onClick={() => onPick(g.id)}
@@ -180,10 +182,9 @@ function LobbyGrid({ onPick, loggedIn }: { onPick: (id: GameId) => void; loggedI
             <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">{g.tag}</span>
             <div className="text-4xl">{g.icon}</div>
             <div className="mt-2 font-black leading-tight">{g.name}</div>
-            <div className="text-xs text-slate-300">{g.bn}</div>
             <p className="mt-1 text-[11px] leading-snug text-slate-400">{g.desc}</p>
             <span className="mt-2 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-bold group-hover:bg-amber-400 group-hover:text-slate-950">
-              {loggedIn ? "খেলুন →" : "লগইন করে খেলুন"}
+              {loggedIn ? "Play →" : "Sign in to play"}
             </span>
           </button>
         ))}
