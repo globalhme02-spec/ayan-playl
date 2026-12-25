@@ -7,6 +7,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import AdminPage from "./pages/Admin";
 import Home from "./pages/Home";
 
 // NOTE: About pages
@@ -20,6 +21,7 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      <Route path={"/admin"} component={AdminPage} />
       <Route path={"/games/:gameId"} component={Home} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}

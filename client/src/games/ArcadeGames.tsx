@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ResultBanner, StakeBar } from "./shared";
 import { playCoin, playLose, playWin, vibrate } from "@/lib/sound";
+import { motionDuration, usePublicGameSettings } from "./settings";
 
 type Props = { balance: number; onBalance: (n: number) => void };
 
@@ -16,6 +17,7 @@ export function DiceGame({ balance, onBalance }: Props) {
   const [rolling, setRolling] = useState(false);
   const [result, setResult] = useState<{ total: number; payout: number } | null>(null);
   const mut = trpc.games.dice.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
 
   const roll = async () => {
     setRolling(true);
@@ -23,7 +25,7 @@ export function DiceGame({ balance, onBalance }: Props) {
     const iv = setInterval(() => setDice([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 100);
     try {
       const r = await mut.mutateAsync({ stake, bet });
-      await new Promise((res) => setTimeout(res, 800));
+      await new Promise((res) => setTimeout(res, motionDuration(800, animationSpeed)));
       clearInterval(iv);
       setDice([r.d1, r.d2]);
       setResult({ total: r.total, payout: r.payout });
@@ -71,6 +73,7 @@ export function KenoGame({ balance, onBalance }: Props) {
   const [payout, setPayout] = useState(0);
   const [busy, setBusy] = useState(false);
   const mut = trpc.games.keno.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
 
   const toggle = (n: number) => {
     setPicks((p) => (p.includes(n) ? p.filter((x) => x !== n) : p.length >= 5 ? p : [...p, n]));
@@ -85,7 +88,7 @@ export function KenoGame({ balance, onBalance }: Props) {
       // Reveal drawn numbers one by one for drama
       for (let i = 0; i < r.drawn.length; i++) {
         setDrawn(r.drawn.slice(0, i + 1));
-        await new Promise((res) => setTimeout(res, 220));
+        await new Promise((res) => setTimeout(res, motionDuration(220, animationSpeed)));
       }
       setMatches(r.matches);
       setPayout(r.payout);
@@ -139,7 +142,8 @@ const FISH_DEFS = [
 export function FishingGame({ balance, onBalance }: Props) {
   const [stake, setStake] = useState(100);
   const [playing, setPlaying] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(30);
+  const { fishingSessionSeconds } = usePublicGameSettings();
+  const [timeLeft, setTimeLeft] = useState(fishingSessionSeconds);
   const [earned, setEarned] = useState(0);
   const [fishes, setFishes] = useState<Fish[]>([]);
   const [floaters, setFloaters] = useState<{ id: number; x: number; y: number; text: string; good: boolean }[]>([]);
@@ -189,7 +193,7 @@ export function FishingGame({ balance, onBalance }: Props) {
       await startMut.mutateAsync({ stake });
       setFishes(spawn());
       setEarned(0);
-      setTimeLeft(30);
+      setTimeLeft(fishingSessionSeconds);
       setPlaying(true);
       playingRef.current = true;
       toast.success("Fishing started! Tap a fish 🎣");
@@ -242,7 +246,7 @@ export function FishingGame({ balance, onBalance }: Props) {
         )) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-white">
             <span className="text-6xl">🎣</span>
-            <p className="font-bold">Catch as many fish as you can in 30 seconds!</p>
+            <p className="font-bold">Catch as many fish as you can in {fishingSessionSeconds} seconds!</p>
             <p className="text-sm text-slate-300">🐠5 · 🐟10 · 🐡25 · 🦈60 · 🐳150 (× stake/100)</p>
           </div>
         )}
@@ -256,7 +260,7 @@ export function FishingGame({ balance, onBalance }: Props) {
       ) : (
         <>
           <StakeBar stake={stake} setStake={setStake} balance={balance} />
-          <Button onClick={() => void start()} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-lg font-black text-white hover:brightness-110">🎣 Start fishing (30s)</Button>
+          <Button onClick={() => void start()} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-lg font-black text-white hover:brightness-110">🎣 Start fishing ({fishingSessionSeconds}s)</Button>
         </>
       )}
     </div>

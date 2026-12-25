@@ -36,6 +36,12 @@ export function crashPoint(): number {
   return Math.max(1.0, Math.floor(x * 100) / 100);
 }
 
+/** Multiplier at a server-measured elapsed duration, rounded to displayed cents. */
+export function crashMultiplierAt(elapsedMs: number): number {
+  const seconds = Math.max(0, elapsedMs) / 1000;
+  return Math.max(1, Math.floor(Math.pow(1.06, seconds * 2.2) * 100) / 100);
+}
+
 // ---------- 2. Slots ----------
 export const SLOT_SYMBOLS = ["🍒", "🍋", "🔔", "⭐", "💎", "7️⃣"] as const;
 const SLOT_WEIGHTS = [30, 28, 20, 12, 7, 3];
@@ -98,7 +104,7 @@ export function spinWheel() {
 }
 
 // ---------- 5. Reaction Arcade ----------
-// Faster tap = bigger multiplier. Server recomputes from reported ms.
+// Faster server-measured tap = bigger multiplier; callers must not accept client-reported time.
 export function reactionMultiplier(ms: number): number {
   if (ms <= 180) return 5;
   if (ms <= 250) return 3;

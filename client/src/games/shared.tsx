@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Coins, Minus, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { usePublicGameSettings } from "./settings";
 
 export const STAKE_PRESETS = [10, 25, 50, 100, 250, 500];
 
@@ -12,7 +13,16 @@ export function StakeBar({
   disabled?: boolean;
   balance: number;
 }) {
-  const clamp = (n: number) => Math.max(10, Math.min(10000, Math.round(n) || 10));
+  const settings = usePublicGameSettings();
+  const minStake = settings.minStake;
+  const maxStake = settings.maxStake;
+  const clamp = (n: number) => Math.max(minStake, Math.min(maxStake, Math.round(n) || minStake));
+  const presets = Array.from(new Set([
+    minStake,
+    ...STAKE_PRESETS.filter((p) => p >= minStake && p <= maxStake),
+    maxStake,
+  ])).sort((a, b) => a - b);
+
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
       <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
@@ -22,33 +32,37 @@ export function StakeBar({
         <span>Balance: <b className="text-amber-300">{balance.toLocaleString()}</b></span>
       </div>
       <div className="flex items-center gap-2">
-        <Button type="button" size="icon" variant="secondary" disabled={disabled}
-          onClick={() => setStake(clamp(stake - 10))} className="h-11 w-11 rounded-xl bg-white/10 text-white hover:bg-white/20">
+        <Button type="button" size="icon" variant="secondary" disabled={disabled || stake <= minStake}
+          onClick={() => setStake(clamp(stake - 10))} aria-label="Decrease stake" className="h-11 w-11 rounded-xl bg-white/10 text-white hover:bg-white/20">
           <Minus className="h-5 w-5" />
         </Button>
         <input
           value={stake}
           disabled={disabled}
           inputMode="numeric"
+          aria-label="Stake points"
+          min={minStake}
+          max={maxStake}
           onChange={(e) => setStake(clamp(Number(e.target.value.replace(/[^0-9]/g, ""))))}
           className="h-11 w-full rounded-xl border border-amber-400/40 bg-slate-900 text-center text-lg font-bold text-amber-200 outline-none"
         />
-        <Button type="button" size="icon" variant="secondary" disabled={disabled}
-          onClick={() => setStake(clamp(stake + 10))} className="h-11 w-11 rounded-xl bg-white/10 text-white hover:bg-white/20">
+        <Button type="button" size="icon" variant="secondary" disabled={disabled || stake >= maxStake}
+          onClick={() => setStake(clamp(stake + 10))} aria-label="Increase stake" className="h-11 w-11 rounded-xl bg-white/10 text-white hover:bg-white/20">
           <Plus className="h-5 w-5" />
         </Button>
       </div>
+      <div className="mt-1 text-center text-[10px] text-slate-500">Allowed: {minStake.toLocaleString()}–{maxStake.toLocaleString()} points</div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {STAKE_PRESETS.map((p) => (
+        {presets.map((p) => (
           <button key={p} type="button" disabled={disabled}
             onClick={() => setStake(p)}
             className={`rounded-full px-3 py-1 text-xs font-bold transition ${stake === p ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-200 hover:bg-white/20"}`}>
-            {p}
+            {p === maxStake ? "MAX" : p}
           </button>
         ))}
         <button type="button" disabled={disabled} onClick={() => setStake(clamp(balance))}
           className="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-200 hover:bg-rose-500/30">
-          MAX
+          BALANCE
         </button>
       </div>
     </div>
@@ -57,7 +71,7 @@ export function StakeBar({
 
 export function ResultBanner({ win, children }: { win: boolean; children: ReactNode }) {
   return (
-    <div className={`rounded-2xl border px-4 py-3 text-center font-bold ${win ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-rose-400/40 bg-rose-500/15 text-rose-200"}`}>
+    <div role="status" aria-live="polite" className={`rounded-2xl border px-4 py-3 text-center font-bold ${win ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-rose-400/40 bg-rose-500/15 text-rose-200"}`}>
       {children}
     </div>
   );
@@ -74,7 +88,7 @@ export function CoinRain({ show }: { show: boolean }) {
   }, [show]);
   if (!coins.length) return null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">
       {coins.map((i) => (
         <span key={i} className="coin-drop absolute top-[-40px] text-2xl" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 8) * 0.12}s` }}>🪙</span>
       ))}
@@ -87,7 +101,7 @@ export function CoinRain({ show }: { show: boolean }) {
 export function WinFlash({ amount, big }: { amount: number; big?: boolean }) {
   if (amount <= 0) return null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center" aria-live="polite">
       <div className={`animate-bounce rounded-3xl border-2 px-6 py-4 text-center shadow-2xl backdrop-blur ${big ? "border-amber-300 bg-amber-500/25 text-3xl" : "border-emerald-300 bg-emerald-500/20 text-xl"} font-black text-white`}>
         {big ? "🏆 BIG WIN! 🏆" : "🎉 WIN!"}
         <div className="text-amber-300">+{amount.toLocaleString()} points</div>

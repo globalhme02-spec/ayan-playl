@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  baccaratSettle, baccaratValue, blackjackSettle, buildDeck, crashPoint,
+  baccaratSettle, baccaratValue, blackjackSettle, buildDeck, crashMultiplierAt, crashPoint,
   dealerPlay, dicePayout, drawKeno, handTotal, kenoMultiplier, playBaccarat,
   reactionMultiplier, rollDice, roulettePayout, spinRoulette, spinSlots,
   spinWheel, type Card,
@@ -11,6 +11,11 @@ const C = (rank: string, value: number): Card => ({ rank, suit: "♠", value });
 describe("crash", () => {
   it("never goes below 1.00x", () => {
     for (let i = 0; i < 200; i++) expect(crashPoint()).toBeGreaterThanOrEqual(1.0);
+  });
+  it("derives the displayed multiplier from elapsed server time", () => {
+    expect(crashMultiplierAt(-10)).toBe(1);
+    expect(crashMultiplierAt(0)).toBe(1);
+    expect(crashMultiplierAt(2000)).toBeGreaterThan(crashMultiplierAt(1000));
   });
 });
 

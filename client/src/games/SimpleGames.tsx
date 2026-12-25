@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ResultBanner, StakeBar } from "./shared";
 import { playClick, playLose, playWin, vibrate } from "@/lib/sound";
+import { motionDuration, usePublicGameSettings } from "./settings";
 
 type Props = { balance: number; onBalance: (n: number) => void };
 
@@ -16,13 +17,15 @@ export function CrashGame({ balance, onBalance }: Props) {
   const [crashAt, setCrashAt] = useState<number | null>(null);
   const [won, setWon] = useState(false);
   const raf = useRef<number | null>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { animationSpeed, profitFactor } = usePublicGameSettings();
   const startRef = useRef(0);
 
   const startMut = trpc.games.crashStart.useMutation();
   const cashoutMut = trpc.games.crashCashout.useMutation();
   const lostMut = trpc.games.crashLost.useMutation();
 
-  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); }, []);
+  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); if (settleTimer.current) clearTimeout(settleTimer.current); }, []);
 
   const tick = () => {
     const elapsed = (performance.now() - startRef.current) / 1000;
@@ -42,7 +45,7 @@ export function CrashGame({ balance, onBalance }: Props) {
       startRef.current = performance.now();
       raf.current = requestAnimationFrame(tick);
       // Safety: auto-settle as lost after 25s if tab was backgrounded
-      setTimeout(() => {
+      settleTimer.current = setTimeout(() => {
         setPhase((p) => {
           if (p === "running") {
             if (raf.current) cancelAnimationFrame(raf.current);
@@ -51,7 +54,7 @@ export function CrashGame({ balance, onBalance }: Props) {
           }
           return p;
         });
-      }, 25000);
+      }, motionDuration(25000, animationSpeed));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not place stake"); }
   };
 
@@ -59,9 +62,10 @@ export function CrashGame({ balance, onBalance }: Props) {
     if (!roundId || phase !== "running") return;
     if (raf.current) cancelAnimationFrame(raf.current);
     try {
-      const r = await cashoutMut.mutateAsync({ roundId, at: mult });
+      const r = await cashoutMut.mutateAsync({ roundId });
       onBalance(r.balance);
       setCrashAt(r.crashPoint);
+      setMult(r.cashedOut ? (r.multiplier ?? mult) : r.crashPoint);
       setWon(r.cashedOut);
       setPhase("done");
       if (r.cashedOut) { playWin(); vibrate(120); toast.success(`Cashed out! +${r.payout} points`); } else { playLose(); vibrate(60); }
@@ -79,7 +83,7 @@ export function CrashGame({ balance, onBalance }: Props) {
           {phase === "running" && "Cash out now!"}
           {phase === "done" && (won ? `You won! Crash point: ${crashAt?.toFixed(2)}x` : `Crashed at ${crashAt?.toFixed(2)}x — try again`)}
         </p>
-        {phase === "running" && <p className="mt-1 text-lg font-bold text-emerald-300">+{Math.floor(stake * mult)} points</p>}
+        {phase === "running" && <p className="mt-1 text-lg font-bold text-emerald-300">+{(Math.floor(stake * mult) > stake ? stake + Math.round((Math.floor(stake * mult) - stake) * profitFactor) : Math.floor(stake * mult)).toLocaleString()} points</p>}
       </div>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={phase === "running"} />
       {phase !== "running" ? (
@@ -101,6 +105,7 @@ export function SlotsGame({ balance, onBalance }: Props) {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<{ label: string; payout: number; mult: number } | null>(null);
   const mut = trpc.games.slots.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
 
   const spin = async () => {
     setSpinning(true);
@@ -108,9 +113,12 @@ export function SlotsGame({ balance, onBalance }: Props) {
     const iv = setInterval(() => setReels([0, 1, 2].map(() => SLOT_FACE[Math.floor(Math.random() * SLOT_FACE.length)])), 90);
     try {
       const r = await mut.mutateAsync({ stake });
-      await new Promise((res) => setTimeout(res, 700));
+      await new Promise((res) => setTimeout(res, motionDuration(700, animationSpeed)));
       clearInterval(iv);
-      setReels(r.reels);
+      for (let i = 0; i < r.reels.length; i++) {
+        setReels((current) => current.map((value, index) => index === i ? r.reels[i] : value));
+        if (i < r.reels.length - 1) await new Promise((res) => setTimeout(res, motionDuration(220, animationSpeed)));
+      }
       setResult({ label: r.label, payout: r.payout, mult: r.multiplier });
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) { playClick(); } else playLose();
@@ -148,6 +156,7 @@ export function WheelGame({ balance, onBalance }: Props) {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<{ label: string; payout: number } | null>(null);
   const mut = trpc.games.wheel.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
 
   const spin = async () => {
     setSpinning(true);
@@ -157,7 +166,7 @@ export function WheelGame({ balance, onBalance }: Props) {
       const segAngle = 360 / WHEEL.length;
       const target = 360 * 6 + (360 - (r.index * segAngle + segAngle / 2));
       setRotation((prev) => Math.ceil(prev / 360) * 360 + target);
-      await new Promise((res) => setTimeout(res, 3200));
+      await new Promise((res) => setTimeout(res, motionDuration(3200, animationSpeed)));
       setResult({ label: r.label, payout: r.payout });
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
@@ -169,8 +178,9 @@ export function WheelGame({ balance, onBalance }: Props) {
     <div className="space-y-3">
       <div className="relative mx-auto h-64 w-64">
         <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 text-2xl">▼</div>
-        <div className="h-full w-full rounded-full border-8 border-amber-400/70 shadow-2xl transition-transform duration-[3000ms] ease-out"
+        <div className="h-full w-full rounded-full border-8 border-amber-400/70 shadow-2xl transition-transform ease-out"
           style={{
+            transitionDuration: `${motionDuration(3000, animationSpeed)}ms`,
             transform: `rotate(${rotation}deg)`,
             background: `conic-gradient(${WHEEL.map((w, i) => `${w.color} ${i * 30}deg ${(i + 1) * 30}deg`).join(",")})`,
           }}>
@@ -193,34 +203,44 @@ export function ReactionGame({ balance, onBalance }: Props) {
   const [stake, setStake] = useState(50);
   const [phase, setPhase] = useState<RPhase>("idle");
   const [result, setResult] = useState<{ ms: number; payout: number; mult: number } | null>(null);
-  const goAt = useRef(0);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mut = trpc.games.reaction.useMutation();
+  const startMut = trpc.games.reactionStart.useMutation();
+  const tapMut = trpc.games.reactionTap.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const begin = () => {
+  const begin = async () => {
     setPhase("waiting");
+    setChallengeId(null);
     setResult(null);
-    const delay = 1200 + Math.random() * 2800;
-    timer.current = setTimeout(() => { goAt.current = performance.now(); setPhase("ready"); }, delay);
+    const sentAt = performance.now();
+    try {
+      const challenge = await startMut.mutateAsync({ stake });
+      setChallengeId(challenge.challengeId);
+      const roundTripMs = performance.now() - sentAt;
+      const remainingWait = Math.max(0, challenge.waitMs - roundTripMs / 2);
+      timer.current = setTimeout(() => setPhase((current) => current === "waiting" ? "ready" : current), remainingWait);
+    } catch (e) {
+      setPhase("idle");
+      toast.error(e instanceof Error ? e.message : "Could not start challenge");
+    }
   };
 
   const tap = async () => {
-    if (phase === "waiting") {
-      if (timer.current) clearTimeout(timer.current);
-      setPhase("early");
-      return;
-    }
-    if (phase !== "ready") return;
-    const ms = Math.round(performance.now() - goAt.current);
-    setPhase("done");
+    if ((phase !== "waiting" && phase !== "ready") || !challengeId) return;
+    const wasEarly = phase === "waiting";
+    if (timer.current) clearTimeout(timer.current);
+    setPhase(wasEarly ? "early" : "done");
     try {
-      const r = await mut.mutateAsync({ stake, ms });
+      const r = await tapMut.mutateAsync({ challengeId });
+      setChallengeId(null);
+      if (r.early) { setPhase("early"); return; }
       setResult({ ms: r.ms, payout: r.payout, mult: r.multiplier });
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(120); } else playClick();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Action failed"); }
+    } catch (e) { setChallengeId(null); toast.error(e instanceof Error ? e.message : "Action failed"); }
   };
 
   const bg = phase === "waiting" ? "bg-rose-600" : phase === "ready" ? "bg-emerald-500" : "bg-slate-800";
@@ -229,12 +249,14 @@ export function ReactionGame({ balance, onBalance }: Props) {
   return (
     <div className="space-y-3">
       <button type="button" onClick={() => (phase === "ready" || phase === "waiting" ? tap() : begin())}
-        className={`flex h-52 w-full flex-col items-center justify-center whitespace-pre-line rounded-3xl border border-white/10 text-center text-2xl font-black text-white transition-colors ${bg}`}>
+        disabled={startMut.isPending || tapMut.isPending}
+        style={{ transitionDuration: `${motionDuration(180, animationSpeed)}ms` }}
+        className={`flex h-52 w-full flex-col items-center justify-center whitespace-pre-line rounded-3xl border border-white/10 text-center text-2xl font-black text-white transition-colors disabled:opacity-80 ${bg}`}>
         {label}
         {phase === "done" && result && <span className="mt-2 text-lg font-bold">{result.ms}ms — {result.mult}x</span>}
       </button>
       {result && <ResultBanner win={result.payout > stake}>⚡ Reaction time: {result.ms}ms — {result.payout > stake ? `won ${result.payout} points!` : `${result.payout} points returned`}</ResultBanner>}
-      <p className="text-center text-xs text-slate-400">≤180ms = 5x · ≤250ms = 3x · ≤350ms = 2x · ≤500ms = 1.5x</p>
+      <p className="text-center text-xs text-slate-400" aria-live="polite">{phase === "early" ? "False start — wait for green, then try again." : phase === "ready" ? "Go! Tap the panel now." : "≤180ms = 5x · ≤250ms = 3x · ≤350ms = 2x · ≤500ms = 1.5x"}</p>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={phase === "waiting" || phase === "ready"} />
     </div>
   );

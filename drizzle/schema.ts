@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { float, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -57,6 +57,7 @@ export const blackjackHands = mysqlTable("blackjack_hands", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull().unique(),
   stake: int("stake").notNull(),
+  profitFactor: float("profitFactor").notNull().default(1),
   playerCards: text("playerCards").notNull(),
   dealerCards: text("dealerCards").notNull(),
   deck: text("deck").notNull(),
@@ -65,3 +66,13 @@ export const blackjackHands = mysqlTable("blackjack_hands", {
 });
 
 export type BlackjackHand = typeof blackjackHands.$inferSelect;
+
+/** Single global public settings row; ID 1 is managed by the settings service. */
+export const arcadeSettings = mysqlTable("arcade_settings", {
+  id: int("id").primaryKey(),
+  settingsJson: text("settingsJson").notNull(),
+  updatedBy: int("updatedBy").notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ArcadeSettingsRecord = typeof arcadeSettings.$inferSelect;

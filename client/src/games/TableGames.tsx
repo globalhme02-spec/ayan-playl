@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { HandRow, ResultBanner, StakeBar, type DisplayCard } from "./shared";
 import { playClick, playLose, playWin, vibrate } from "@/lib/sound";
+import { motionDuration, usePublicGameSettings } from "./settings";
 
 type Props = { balance: number; onBalance: (n: number) => void };
 const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
@@ -17,6 +18,7 @@ export function RouletteGame({ balance, onBalance }: Props) {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<{ payout: number; label: string } | null>(null);
   const mut = trpc.games.roulette.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
 
   const spin = async () => {
     setSpinning(true);
@@ -29,7 +31,7 @@ export function RouletteGame({ balance, onBalance }: Props) {
           ? { stake, bet: { kind: "dozen" as const, dozen: Number(bet.slice(-1)) as 1 | 2 | 3 } }
           : { stake, bet: { kind: bet as "red" | "black" | "even" | "odd" | "low" | "high" } };
       const r = await mut.mutateAsync(payload);
-      await new Promise((res) => setTimeout(res, 900));
+      await new Promise((res) => setTimeout(res, motionDuration(900, animationSpeed)));
       clearInterval(iv);
       setWinning(r.winning);
       setResult({ payout: r.payout, label: r.label });
@@ -192,17 +194,24 @@ export function BaccaratGame({ balance, onBalance }: Props) {
   const [payout, setPayout] = useState(0);
   const [busy, setBusy] = useState(false);
   const mut = trpc.games.baccarat.useMutation();
+  const { animationSpeed } = usePublicGameSettings();
+  const [revealPhase, setRevealPhase] = useState<"idle" | "revealing" | "done">("idle");
 
   const play = async () => {
     setBusy(true);
+    setRevealPhase("revealing");
     try {
       const r = await mut.mutateAsync({ stake, bet });
+      setPlayer(r.playerCards.slice(0, 2));
+      setBanker(r.bankerCards.slice(0, 2));
+      await new Promise((res) => setTimeout(res, motionDuration(420, animationSpeed)));
       setPlayer(r.playerCards);
       setBanker(r.bankerCards);
       setPVal(r.playerValue);
       setBVal(r.bankerValue);
       setWinner(r.winner);
       setPayout(r.payout);
+      setRevealPhase("done");
       onBalance(r.balance);
       if (r.payout > stake) { playWin(); vibrate(150); } else if (r.payout > 0) playClick(); else playLose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Game failed"); }
@@ -224,6 +233,7 @@ export function BaccaratGame({ balance, onBalance }: Props) {
         <HandRow label={`Player ${winner === "player" ? "🏆" : ""}`} cards={player} total={pVal !== null ? String(pVal) : undefined} />
       </div>
       {winner && <ResultBanner win={payout > stake}>{payout > stake ? `🎉 ${winner === "tie" ? "Tie" : winner === "player" ? "Player" : "Banker"} wins — +${payout} points!` : payout > 0 ? `${winner} — +${payout} points` : `😢 ${winner === "tie" ? "Tie" : winner === "player" ? "Player" : "Banker"} wins — try again`}</ResultBanner>}
+      <p className="text-center text-xs text-slate-400" aria-live="polite">{revealPhase === "revealing" ? "Cards are being revealed…" : "Third-card rules are applied automatically."}</p>
       <div className="grid grid-cols-3 gap-2">
         {betBtn("Player", "player", "1:1")}{betBtn("Banker", "banker", "0.95:1 net")}{betBtn("Tie", "tie", "8:1")}
       </div>

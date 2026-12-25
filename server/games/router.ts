@@ -1,19 +1,20 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { protectedProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  baccaratSettle, blackjackSettle, buildDeck, cardLabel, catchFish, crashPoint,
-  dealerPlay, dicePayout, drawKeno, handTotal, kenoMultiplier, playBaccarat,
+  baccaratSettle, blackjackSettle, buildDeck, cardLabel, catchFish, crashMultiplierAt, crashPoint,
+  dealerPlay, dicePayout, drawKeno, handTotal, kenoMultiplier, playBaccarat, randInt,
   reactionMultiplier, rollDice, rouletteLabel, roulettePayout, spinRoulette,
   spinSlots, spinWheel, WHEEL_SEGMENTS, type Card, type RouletteBet,
 } from "./engine";
 import {
   claimRefill, clearBlackjackHand, creditPayout, debitStake, ensureWallet,
   getHistory, loadBlackjackHand, recordRound, saveBlackjackHand, settleRound,
-  todayKey, REFILL_THRESHOLD,
+  todayKey,
 } from "./service";
+import { getArcadeSettings, scaleDirectPrize, scaleGrossPayout, type ArcadeSettings } from "./settings";
 
-const stakeInput = z.object({ stake: z.number().int().min(10).max(10000) });
+const stakeInput = z.object({ stake: z.number().int().min(1).max(10000) });
 
 function fail(message: string): never {
   throw new TRPCError({ code: "BAD_REQUEST", message });
@@ -28,10 +29,12 @@ async function settle(userId: number, game: string, stake: number, multiplier: n
 }
 
 // In-memory live sessions for Crash and Fishing (single-instance demo server).
-type CrashSession = { userId: number; stake: number; point: number; expires: number };
+type CrashSession = { userId: number; stake: number; point: number; startAt: number; expires: number; profitFactor: number };
 const crashSessions = new Map<string, CrashSession>();
-type FishSession = { userId: number; stake: number; totalPayout: number; expires: number; shots: number; hits: number };
+type FishSession = { userId: number; stake: number; totalPayout: number; expires: number; shots: number; hits: number; profitFactor: number };
 const fishSessions = new Map<number, FishSession>();
+type ReactionSession = { challengeId: string; userId: number; stake: number; readyAt: number; expires: number; settings: ArcadeSettings };
+const reactionSessions = new Map<number, ReactionSession>();
 
 const rouletteBetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("red") }), z.object({ kind: z.literal("black") }),
@@ -42,11 +45,16 @@ const rouletteBetSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const gamesRouter = router({
+  rules: publicProcedure.query(() => getArcadeSettings()),
+
   wallet: protectedProcedure.query(async ({ ctx }) => {
+    const settings = await getArcadeSettings();
     const w = await ensureWallet(ctx.user.id);
     return {
       balance: w.balance,
-      canRefill: w.balance < REFILL_THRESHOLD && w.lastRefillDate !== todayKey(),
+      canRefill: w.balance < settings.refillThreshold && w.lastRefillDate !== todayKey(),
+      refillAmount: settings.refillAmount,
+      refillThreshold: settings.refillThreshold,
       lastRefillDate: w.lastRefillDate ?? null,
     };
   }),
@@ -79,18 +87,51 @@ export const gamesRouter = router({
   }),
 
   // ----- Reaction Arcade -----
-  reaction: protectedProcedure
-    .input(z.object({ stake: z.number().int().min(10).max(10000), ms: z.number().int().min(50).max(10000) }))
+  reactionStart: protectedProcedure
+    .input(stakeInput)
     .mutation(async ({ ctx, input }) => {
-      const mult = reactionMultiplier(input.ms);
-      const detail = `Reaction ${input.ms}ms — ${mult}x`;
-      const r = await settle(ctx.user.id, "reaction", input.stake, mult, detail);
-      return { ms: input.ms, multiplier: mult, payout: r.payout, balance: r.balance };
+      const settings = await getArcadeSettings();
+      if (input.stake < settings.minStake || input.stake > settings.maxStake) {
+        fail(`Stake must be between ${settings.minStake} and ${settings.maxStake} points`);
+      }
+      const wallet = await ensureWallet(ctx.user.id);
+      if (wallet.balance < input.stake) fail("Not enough points — claim a daily refill");
+      const waitMs = randInt(1200, 4000);
+      const now = Date.now();
+      const challengeId = `${ctx.user.id}-${now}-${Math.random().toString(36).slice(2, 8)}`;
+      reactionSessions.set(ctx.user.id, {
+        challengeId,
+        userId: ctx.user.id,
+        stake: input.stake,
+        readyAt: now + waitMs,
+        expires: now + waitMs + 10_000,
+        settings,
+      });
+      return { challengeId, waitMs };
+    }),
+
+  reactionTap: protectedProcedure
+    .input(z.object({ challengeId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const session = reactionSessions.get(ctx.user.id);
+      if (!session || session.userId !== ctx.user.id || session.challengeId !== input.challengeId) fail("Reaction challenge expired — start again");
+      const now = Date.now();
+      reactionSessions.delete(ctx.user.id);
+      if (now > session.expires) fail("Reaction challenge expired — start again");
+      if (now < session.readyAt) {
+        return { early: true, ms: 0, multiplier: 0, payout: 0, balance: (await ensureWallet(ctx.user.id)).balance };
+      }
+      const ms = Math.max(1, now - session.readyAt);
+      const multiplier = reactionMultiplier(ms);
+      try {
+        const r = await settleRound(ctx.user.id, "reaction", session.stake, multiplier, `Reaction ${ms}ms — ${multiplier}x`, session.settings);
+        return { early: false, ms, multiplier, payout: r.payout, balance: r.balance };
+      } catch (e) { fail(e instanceof Error ? e.message : "Reaction round failed"); }
     }),
 
   // ----- Roulette -----
   roulette: protectedProcedure
-    .input(z.object({ stake: z.number().int().min(10).max(10000), bet: rouletteBetSchema }))
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: rouletteBetSchema }))
     .mutation(async ({ ctx, input }) => {
       const winning = spinRoulette();
       const mult = roulettePayout(input.bet as RouletteBet, winning);
@@ -101,7 +142,7 @@ export const gamesRouter = router({
 
   // ----- Dice Under/Over 7 -----
   dice: protectedProcedure
-    .input(z.object({ stake: z.number().int().min(10).max(10000), bet: z.enum(["under", "over", "seven"]) }))
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["under", "over", "seven"]) }))
     .mutation(async ({ ctx, input }) => {
       const roll = rollDice();
       const mult = dicePayout(input.bet, roll.total);
@@ -112,7 +153,7 @@ export const gamesRouter = router({
 
   // ----- Keno 40 -----
   keno: protectedProcedure
-    .input(z.object({ stake: z.number().int().min(10).max(10000), picks: z.array(z.number().int().min(1).max(40)).min(1).max(5) }))
+    .input(z.object({ stake: z.number().int().min(1).max(10000), picks: z.array(z.number().int().min(1).max(40)).min(1).max(5) }))
     .mutation(async ({ ctx, input }) => {
       if (new Set(input.picks).size !== input.picks.length) fail("Picks must be unique");
       const drawn = drawKeno();
@@ -124,7 +165,7 @@ export const gamesRouter = router({
 
   // ----- Baccarat Punto Banco -----
   baccarat: protectedProcedure
-    .input(z.object({ stake: z.number().int().min(10).max(10000), bet: z.enum(["player", "banker", "tie"]) }))
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["player", "banker", "tie"]) }))
     .mutation(async ({ ctx, input }) => {
       const result = playBaccarat(buildDeck(8));
       const s = baccaratSettle(input.bet, result.player, result.banker);
@@ -139,26 +180,28 @@ export const gamesRouter = router({
 
   // ----- Crash (interactive) -----
   crashStart: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
-    try { await debitStake(ctx.user.id, input.stake); }
+    const settings = await getArcadeSettings();
+    try { await debitStake(ctx.user.id, input.stake, settings); }
     catch (e) { fail(e instanceof Error ? e.message : "Could not place stake"); }
     const id = `${ctx.user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    crashSessions.set(id, { userId: ctx.user.id, stake: input.stake, point: crashPoint(), expires: Date.now() + 120_000 });
+    const startAt = Date.now();
+    crashSessions.set(id, { userId: ctx.user.id, stake: input.stake, point: crashPoint(), startAt, expires: startAt + 120_000, profitFactor: settings.profitFactor });
     return { roundId: id, stake: input.stake };
   }),
 
   crashCashout: protectedProcedure
-    .input(z.object({ roundId: z.string(), at: z.number().min(1).max(100000) }))
+    .input(z.object({ roundId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const s = crashSessions.get(input.roundId);
       if (!s || s.userId !== ctx.user.id || s.expires < Date.now()) fail("Round expired — place a new bet");
       crashSessions.delete(input.roundId);
-      const at = Math.floor(input.at * 100) / 100;
+      const at = crashMultiplierAt(Date.now() - s.startAt);
       if (at >= s.point) {
         await recordRound(ctx.user.id, "crash", s.stake, 0, `Crashed at ${s.point.toFixed(2)}x — too late at ${at.toFixed(2)}x`);
         const w = await ensureWallet(ctx.user.id);
         return { cashedOut: false, crashPoint: s.point, payout: 0, balance: w.balance };
       }
-      const payout = Math.floor(s.stake * at);
+      const payout = scaleGrossPayout(s.stake, Math.floor(s.stake * at), s.profitFactor);
       const balance = await creditPayout(ctx.user.id, payout);
       await recordRound(ctx.user.id, "crash", s.stake, payout, `Cashed out at ${at.toFixed(2)}x (crash was ${s.point.toFixed(2)}x)`);
       return { cashedOut: true, crashPoint: s.point, multiplier: at, payout, balance };
@@ -177,10 +220,11 @@ export const gamesRouter = router({
 
   // ----- Fishing (session) -----
   fishingStart: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
-    try { await debitStake(ctx.user.id, input.stake); }
+    const settings = await getArcadeSettings();
+    try { await debitStake(ctx.user.id, input.stake, settings); }
     catch (e) { fail(e instanceof Error ? e.message : "Could not place stake"); }
-    fishSessions.set(ctx.user.id, { userId: ctx.user.id, stake: input.stake, totalPayout: 0, expires: Date.now() + 30_000, shots: 0, hits: 0 });
-    return { stake: input.stake, seconds: 30 };
+    fishSessions.set(ctx.user.id, { userId: ctx.user.id, stake: input.stake, totalPayout: 0, expires: Date.now() + settings.fishingSessionSeconds * 1000, shots: 0, hits: 0, profitFactor: settings.profitFactor });
+    return { stake: input.stake, seconds: settings.fishingSessionSeconds };
   }),
 
   fishingCatch: protectedProcedure.mutation(async ({ ctx }) => {
@@ -189,7 +233,8 @@ export const gamesRouter = router({
     s.shots++;
     const c = catchFish();
     // Fish value scaled by stake/100 so a 100-point session pays face value.
-    const payout = c.hit ? Math.max(1, Math.round((c.fish.value * s.stake) / 100)) : 0;
+    const basePayout = c.hit ? Math.max(1, Math.round((c.fish.value * s.stake) / 100)) : 0;
+    const payout = scaleDirectPrize(basePayout, s.profitFactor);
     if (c.hit) { s.hits++; s.totalPayout += payout; await creditPayout(ctx.user.id, payout); }
     const w = await ensureWallet(ctx.user.id);
     return { hit: c.hit, fish: c.fish, payout, balance: w.balance, totalPayout: s.totalPayout, shotsLeftMs: s.expires - Date.now() };
@@ -208,7 +253,8 @@ export const gamesRouter = router({
   blackjackDeal: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
     const existing = await loadBlackjackHand(ctx.user.id);
     if (existing) fail("You have an open hand — resume or finish it first");
-    try { await debitStake(ctx.user.id, input.stake); }
+    const settings = await getArcadeSettings();
+    try { await debitStake(ctx.user.id, input.stake, settings); }
     catch (e) { fail(e instanceof Error ? e.message : "Could not place stake"); }
     const deck = buildDeck(4);
     const player = [deck.shift()!, deck.shift()!];
@@ -218,12 +264,12 @@ export const gamesRouter = router({
     const isNatural = pTotal === 21 || dTotal === 21;
     if (isNatural) {
       const settled = blackjackSettle(player, dealer);
-      const payout = Math.floor(input.stake * settled.multiplier);
+      const payout = scaleGrossPayout(input.stake, Math.floor(input.stake * settled.multiplier), settings.profitFactor);
       const balance = await creditPayout(ctx.user.id, payout);
       await recordRound(ctx.user.id, "blackjack", input.stake, payout, settled.result);
       return { playerCards: player, dealerCards: dealer, playerTotal: pTotal, dealerTotal: dTotal, done: true, result: settled.result, multiplier: settled.multiplier, payout, balance };
     }
-    await saveBlackjackHand(ctx.user.id, { stake: input.stake, playerCards: player, dealerCards: dealer, deck });
+    await saveBlackjackHand(ctx.user.id, { stake: input.stake, profitFactor: settings.profitFactor, playerCards: player, dealerCards: dealer, deck });
     const w = await ensureWallet(ctx.user.id);
     return { playerCards: player, dealerCards: dealer, playerTotal: pTotal, dealerTotal: handTotal([dealer[0]]).total, done: false, result: "", multiplier: 0, payout: 0, balance: w.balance };
   }),
@@ -260,12 +306,12 @@ export const gamesRouter = router({
       const finalDealer = dealerPlay(dealer, deck);
       const settled = blackjackSettle(player, finalDealer);
       await clearBlackjackHand(ctx.user.id);
-      const payout = Math.floor(hand.stake * settled.multiplier);
+      const payout = scaleGrossPayout(hand.stake, Math.floor(hand.stake * settled.multiplier), hand.profitFactor);
       const balance = await creditPayout(ctx.user.id, payout);
       await recordRound(ctx.user.id, "blackjack", hand.stake, payout, settled.result);
       return { playerCards: player, dealerCards: finalDealer, playerTotal: total, dealerTotal: handTotal(finalDealer).total, done: true, result: settled.result, multiplier: settled.multiplier, payout, balance };
     }
-    await saveBlackjackHand(ctx.user.id, { stake: hand.stake, playerCards: player, dealerCards: dealer, deck });
+    await saveBlackjackHand(ctx.user.id, { stake: hand.stake, profitFactor: hand.profitFactor, playerCards: player, dealerCards: dealer, deck });
     const w = await ensureWallet(ctx.user.id);
     return { playerCards: player, dealerCards: dealer, playerTotal: total, done: false, result: "", multiplier: 0, payout: 0, balance: w.balance };
   }),
@@ -279,7 +325,7 @@ export const gamesRouter = router({
     const finalDealer = dealerPlay(dealer, deck);
     const settled = blackjackSettle(player, finalDealer);
     await clearBlackjackHand(ctx.user.id);
-    const payout = Math.floor(hand.stake * settled.multiplier);
+    const payout = scaleGrossPayout(hand.stake, Math.floor(hand.stake * settled.multiplier), hand.profitFactor);
     const balance = await creditPayout(ctx.user.id, payout);
     await recordRound(ctx.user.id, "blackjack", hand.stake, payout, settled.result);
     return {
