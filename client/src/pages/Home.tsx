@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import { CrashGame, ReactionGame, SlotsGame, WheelGame } from "../games/SimpleGames";
 import { BaccaratGame, BlackjackGame, RouletteGame } from "../games/TableGames";
 import { DiceGame, FishingGame, KenoGame } from "../games/ArcadeGames";
+import { AndarBaharGame, DragonTigerGame, MinesGame, PlinkoGame, TeenPattiGame } from "../games/ModernGames";
 import { DEFAULT_PUBLIC_GAME_SETTINGS, PublicSettingsProvider, type PublicGameSettings } from "../games/settings";
 
-type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno";
+type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno" | "mines" | "plinko" | "dragontiger" | "andarbahar" | "teenpatti";
 
 const GAMES: { id: GameId; name: string; icon: string; tag: string; desc: string; grad: string }[] = [
   { id: "crash", name: "Crash", icon: "🚀", tag: "HOT", desc: "Ride the rising multiplier and cash out in time.", grad: "from-rose-500/30 to-orange-500/10" },
@@ -23,6 +24,11 @@ const GAMES: { id: GameId; name: string; icon: string; tag: string; desc: string
   { id: "baccarat", name: "Baccarat Punto Banco", icon: "🎴", tag: "8:1", desc: "Player, Banker, or Tie · third-card rules.", grad: "from-violet-500/30 to-purple-500/10" },
   { id: "dice", name: "Under / Over 7", icon: "🎲", tag: "4:1", desc: "Two dice · a total of 7 pushes Under/Over bets.", grad: "from-blue-500/30 to-indigo-500/10" },
   { id: "keno", name: "Keno 40", icon: "🔢", tag: "600x", desc: "Choose 1–5 numbers from 1–40.", grad: "from-teal-500/30 to-emerald-500/10" },
+  { id: "mines", name: "Mines", icon: "💣", tag: "CASH OUT", desc: "Reveal safe tiles, dodge the mines, cash out anytime.", grad: "from-red-500/30 to-orange-500/10" },
+  { id: "plinko", name: "Plinko", icon: "🎱", tag: "16x", desc: "Drop the ball through the pegs into a prize bin.", grad: "from-indigo-500/30 to-violet-500/10" },
+  { id: "dragontiger", name: "Dragon Tiger", icon: "🐉", tag: "8:1", desc: "One card each — higher card wins, ties pay 8:1.", grad: "from-rose-500/30 to-amber-500/10" },
+  { id: "andarbahar", name: "Andar Bahar", icon: "🃏", tag: "0.9:1", desc: "First card matching the joker rank wins its side.", grad: "from-sky-500/30 to-cyan-500/10" },
+  { id: "teenpatti", name: "Teen Patti", icon: "🃏", tag: "TRIO", desc: "Three-card hands — Trio to High Card ranking.", grad: "from-amber-500/30 to-red-500/10" },
 ];
 
 export default function Home() {
@@ -97,7 +103,7 @@ export default function Home() {
                 <div className="text-6xl">🎮</div>
                 <h2 className="mt-3 text-2xl font-black">Welcome to Ayan Play!</h2>
                 <p className="mx-auto mt-2 max-w-md text-sm text-slate-300">
-                  Play 10 distinct games with real-rule-inspired gameplay using virtual points only. Sign in to receive <b className="text-amber-300">{rules.startingBalance.toLocaleString()} free points</b> — no deposits, no real money, just for fun.
+                  Play 15 distinct games with real-rule-inspired gameplay using virtual points only. Sign in to receive <b className="text-amber-300">{rules.startingBalance.toLocaleString()} free points</b> — no deposits, no real money, just for fun.
                 </p>
                 <Button onClick={() => startLogin()} className="mt-4 h-13 rounded-2xl bg-amber-400 px-8 py-3 text-base font-black text-slate-950 hover:bg-amber-300">
                   <LogIn className="mr-2 h-5 w-5" /> Sign in for {rules.startingBalance.toLocaleString()} points
@@ -126,6 +132,11 @@ export default function Home() {
               {active === "baccarat" && <BaccaratGame balance={balance} onBalance={onBalance} />}
               {active === "dice" && <DiceGame balance={balance} onBalance={onBalance} />}
               {active === "keno" && <KenoGame balance={balance} onBalance={onBalance} />}
+              {active === "mines" && <MinesGame balance={balance} onBalance={onBalance} />}
+              {active === "plinko" && <PlinkoGame balance={balance} onBalance={onBalance} />}
+              {active === "dragontiger" && <DragonTigerGame balance={balance} onBalance={onBalance} />}
+              {active === "andarbahar" && <AndarBaharGame balance={balance} onBalance={onBalance} />}
+              {active === "teenpatti" && <TeenPattiGame balance={balance} onBalance={onBalance} />}
             </div>
           ) : (
             <div className="space-y-4">
@@ -185,7 +196,7 @@ export default function Home() {
 function LobbyGrid({ onPick, loggedIn, settings }: { onPick: (id: GameId) => void; loggedIn: boolean; settings: PublicGameSettings }) {
   return (
     <div>
-      <h2 className="mb-2 text-base font-black">🎲 Choose a game <span className="text-xs font-normal text-slate-400">(10 games)</span></h2>
+      <h2 className="mb-2 text-base font-black">🎲 Choose a game <span className="text-xs font-normal text-slate-400">(15 games)</span></h2>
       <div className="grid grid-cols-2 gap-3">
         {GAMES.map((g) => (
           <button key={g.id} type="button" onClick={() => onPick(g.id)}

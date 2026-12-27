@@ -297,3 +297,145 @@ export function kenoMultiplier(picks: number[], drawn: number[]): { matches: num
   const multiplier = KENO_PAY[picks.length]?.[matches] ?? 0;
   return { matches, multiplier };
 }
+
+// ---------- 11. Mines (5x5, server-placed mines) ----------
+function combination(n: number, k: number): number {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+  return r;
+}
+
+export function minesMultiplier(totalTiles: number, mineCount: number, revealedCount: number): number {
+  if (revealedCount <= 0) return 1;
+  const safeTiles = totalTiles - mineCount;
+  if (revealedCount > safeTiles) return 0;
+  // Fair odds (choose safe tiles) with a 3% house edge, floored to 2 decimals.
+  const fair = combination(totalTiles, revealedCount) / combination(safeTiles, revealedCount);
+  return Math.max(1, Math.floor(fair * 0.97 * 100) / 100);
+}
+
+export function placeMines(totalTiles: number, mineCount: number): number[] {
+  return shuffle(Array.from({ length: totalTiles }, (_, i) => i)).slice(0, mineCount).sort((a, b) => a - b);
+}
+
+// ---------- 12. Plinko (binomial ball drop) ----------
+export const PLINKO_ROWS = 12;
+export function plinkoDrop(rows = PLINKO_ROWS): { path: number[]; bin: number } {
+  const path: number[] = [];
+  let bin = 0;
+  for (let i = 0; i < rows; i++) {
+    const right = Math.random() < 0.5 ? 1 : 0;
+    path.push(right);
+    bin += right;
+  }
+  return { path, bin };
+}
+
+export function plinkoMultiplier(bin: number, rows = PLINKO_ROWS): number {
+  const table: Record<number, number[]> = {
+    8: [5.6, 2.1, 1.1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1.1, 2.1, 5.6],
+    10: [8.9, 3, 1.4, 1.1, 1, 0.5, 0.5, 1, 1.1, 1.4, 3, 8.9],
+    12: [16, 9, 2, 1.4, 1.4, 1.2, 0.5, 1.2, 1.4, 1.4, 2, 9, 16],
+  };
+  return table[rows]?.[bin] ?? 0.5;
+}
+
+// ---------- 13. Dragon Tiger ----------
+function dragonTigerValue(card: Card): number {
+  if (card.rank === "A") return 1;
+  if (["10", "J", "Q", "K"].includes(card.rank)) return 10;
+  return card.value;
+}
+
+export function playDragonTiger(deck: Card[]) {
+  const rest = [...deck];
+  const dragon = rest.shift()!;
+  const tiger = rest.shift()!;
+  const dv = dragonTigerValue(dragon);
+  const tv = dragonTigerValue(tiger);
+  const winner = dv === tv ? "tie" : dv > tv ? "dragon" : "tiger";
+  return { dragon, tiger, dragonValue: dv, tigerValue: tv, winner };
+}
+
+export function dragonTigerPayout(bet: "dragon" | "tiger" | "tie", winner: string): number {
+  if (bet !== winner) return 0;
+  if (bet === "tie") return 9;
+  return 2;
+}
+
+// ---------- 14. Andar Bahar ----------
+export function playAndarBahar(deck: Card[]) {
+  const rest = [...deck];
+  const andar: Card[] = [rest.shift()!];
+  const bahar: Card[] = [rest.shift()!];
+  const joker = rest.shift()!;
+  const jokerRank = joker.rank;
+  const sequence: { side: "andar" | "bahar"; card: Card }[] = [
+    { side: "andar", card: andar[0] },
+    { side: "bahar", card: bahar[0] },
+  ];
+  let winner: "andar" | "bahar" = "andar";
+  while (rest.length) {
+    const side: "andar" | "bahar" = sequence.length % 2 === 0 ? "andar" : "bahar";
+    const card = rest.shift()!;
+    sequence.push({ side, card });
+    if (side === "andar") andar.push(card); else bahar.push(card);
+    if (card.rank === jokerRank) { winner = side; break; }
+  }
+  return { andar, bahar, joker, jokerRank, sequence, winner };
+}
+
+export function andarBaharPayout(bet: "andar" | "bahar", winner: "andar" | "bahar"): number {
+  return bet === winner ? 1.9 : 0;
+}
+
+// ---------- 15. Teen Patti (3-card hand comparison) ----------
+const TEEN_RANK_VALUE: Record<string, number> = {
+  "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10,
+  J: 11, Q: 12, K: 13, A: 14,
+};
+
+export function teenPattiScore(cards: Card[]): { category: number; tiebreak: number[]; label: string } {
+  const ranks = cards.map((c) => TEEN_RANK_VALUE[c.rank] ?? c.value).sort((a, b) => b - a);
+  const isFlush = cards.every((c) => c.suit === cards[0].suit);
+  const [a, b, c] = ranks;
+  const isStraight = a - b === 1 && b - c === 1;
+  const straightHigh = isStraight ? a : a === 14 && b === 3 && c === 2 ? 3 : 0;
+  const isTrio = a === b && b === c;
+  const isPair = a === b || b === c;
+  if (isTrio) return { category: 5, tiebreak: [a], label: "Trio (Three of a kind)" };
+  if (isStraight && isFlush) return { category: 4, tiebreak: [straightHigh], label: "Pure sequence" };
+  if (isStraight) return { category: 3, tiebreak: [straightHigh], label: "Sequence" };
+  if (isPair) {
+    const pairRank = a === b ? a : b;
+    const kicker = a === b ? c : a;
+    return { category: 1, tiebreak: [pairRank, kicker], label: "Pair" };
+  }
+  if (isFlush) return { category: 2, tiebreak: ranks, label: "Flush (Colour)" };
+  return { category: 0, tiebreak: ranks, label: "High card" };
+}
+
+export function playTeenPatti(deck: Card[]) {
+  const rest = [...deck];
+  const player = [rest.shift()!, rest.shift()!, rest.shift()!];
+  const dealer = [rest.shift()!, rest.shift()!, rest.shift()!];
+  const p = teenPattiScore(player);
+  const d = teenPattiScore(dealer);
+  let winner: "player" | "dealer" | "tie" = "tie";
+  if (p.category !== d.category) winner = p.category > d.category ? "player" : "dealer";
+  else {
+    for (let i = 0; i < Math.max(p.tiebreak.length, d.tiebreak.length); i++) {
+      const pv = p.tiebreak[i] ?? 0;
+      const dv = d.tiebreak[i] ?? 0;
+      if (pv !== dv) { winner = pv > dv ? "player" : "dealer"; break; }
+    }
+  }
+  return { player, dealer, playerScore: p, dealerScore: d, winner };
+}
+
+export function teenPattiPayout(bet: "player" | "dealer" | "tie", winner: "player" | "dealer" | "tie"): number {
+  if (bet !== winner) return 0;
+  if (bet === "tie") return 1;
+  return 2;
+}

@@ -2,10 +2,11 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  baccaratSettle, blackjackSettle, buildDeck, cardLabel, catchFish, crashMultiplierAt, crashPoint,
-  dealerPlay, dicePayout, drawKeno, handTotal, kenoMultiplier, playBaccarat, randInt,
-  reactionMultiplier, rollDice, rouletteLabel, roulettePayout, spinRoulette,
-  spinSlots, spinWheel, WHEEL_SEGMENTS, type Card, type RouletteBet,
+  andarBaharPayout, baccaratSettle, blackjackSettle, buildDeck, cardLabel, catchFish, crashMultiplierAt, crashPoint,
+  dealerPlay, dicePayout, dragonTigerPayout, drawKeno, handTotal, kenoMultiplier, minesMultiplier,
+  placeMines, playAndarBahar, playBaccarat, playDragonTiger, playTeenPatti, plinkoDrop, plinkoMultiplier,
+  randInt, reactionMultiplier, rollDice, rouletteLabel, roulettePayout, spinRoulette,
+  spinSlots, spinWheel, teenPattiPayout, WHEEL_SEGMENTS, type Card, type RouletteBet,
 } from "./engine";
 import {
   claimRefill, clearBlackjackHand, creditPayout, debitStake, ensureWallet,
@@ -35,6 +36,8 @@ type FishSession = { userId: number; stake: number; totalPayout: number; expires
 const fishSessions = new Map<number, FishSession>();
 type ReactionSession = { challengeId: string; userId: number; stake: number; readyAt: number; expires: number; settings: ArcadeSettings };
 const reactionSessions = new Map<number, ReactionSession>();
+type MinesSession = { userId: number; stake: number; mines: number[]; revealed: number[]; profitFactor: number; expires: number };
+const minesSessions = new Map<number, MinesSession>();
 
 const rouletteBetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("red") }), z.object({ kind: z.literal("black") }),
@@ -343,6 +346,84 @@ export const gamesRouter = router({
     const w = await ensureWallet(ctx.user.id);
     return { balance: w.balance };
   }),
+
+  // ----- Mines (5x5, cash out anytime) -----
+  minesStart: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), mineCount: z.number().int().min(1).max(24) }))
+    .mutation(async ({ ctx, input }) => {
+      const settings = await getArcadeSettings();
+      try { await debitStake(ctx.user.id, input.stake, settings); }
+      catch (e) { fail(e instanceof Error ? e.message : "Could not place stake"); }
+      const mines = placeMines(25, input.mineCount);
+      minesSessions.set(ctx.user.id, { userId: ctx.user.id, stake: input.stake, mines, revealed: [], profitFactor: settings.profitFactor, expires: Date.now() + 300_000 });
+      return { stake: input.stake, mineCount: input.mineCount, multiplier: 1 };
+    }),
+
+  minesReveal: protectedProcedure
+    .input(z.object({ tile: z.number().int().min(0).max(24) }))
+    .mutation(async ({ ctx, input }) => {
+      const s = minesSessions.get(ctx.user.id);
+      if (!s || s.expires < Date.now()) fail("Mines round expired — start a new round");
+      if (s.revealed.includes(input.tile)) fail("Tile already revealed");
+      if (s.mines.includes(input.tile)) {
+        minesSessions.delete(ctx.user.id);
+        await recordRound(ctx.user.id, "mines", s.stake, 0, `Hit a mine after ${s.revealed.length} safe tiles`);
+        const w = await ensureWallet(ctx.user.id);
+        return { hitMine: true, tile: input.tile, mines: s.mines, revealed: s.revealed, multiplier: 0, payout: 0, balance: w.balance };
+      }
+      s.revealed.push(input.tile);
+      const multiplier = minesMultiplier(25, s.mines.length, s.revealed.length);
+      return { hitMine: false, tile: input.tile, revealed: s.revealed, multiplier, balance: (await ensureWallet(ctx.user.id)).balance };
+    }),
+
+  minesCashout: protectedProcedure.mutation(async ({ ctx }) => {
+      const s = minesSessions.get(ctx.user.id);
+      if (!s || s.expires < Date.now()) fail("Mines round expired — start a new round");
+      minesSessions.delete(ctx.user.id);
+      const multiplier = minesMultiplier(25, s.mines.length, s.revealed.length);
+      const payout = scaleGrossPayout(s.stake, Math.floor(s.stake * multiplier), s.profitFactor);
+      const balance = await creditPayout(ctx.user.id, payout);
+      await recordRound(ctx.user.id, "mines", s.stake, payout, `Cashed out at ${multiplier.toFixed(2)}x after ${s.revealed.length} safe tiles`);
+      return { mines: s.mines, revealed: s.revealed, multiplier, payout, balance };
+    }),
+
+  // ----- Plinko -----
+  plinko: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
+    const drop = plinkoDrop(12);
+    const multiplier = plinkoMultiplier(drop.bin, 12);
+    const r = await settle(ctx.user.id, "plinko", input.stake, multiplier, `Plinko bin ${drop.bin} — ${multiplier}x`);
+    return { path: drop.path, bin: drop.bin, multiplier, payout: r.payout, balance: r.balance };
+  }),
+
+  // ----- Dragon Tiger -----
+  dragonTiger: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["dragon", "tiger", "tie"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = playDragonTiger(buildDeck(4));
+      const multiplier = dragonTigerPayout(input.bet, result.winner);
+      const r = await settle(ctx.user.id, "dragontiger", input.stake, multiplier, `Dragon ${result.dragonValue} vs Tiger ${result.tigerValue} — ${result.winner} wins`);
+      return { ...result, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  // ----- Andar Bahar -----
+  andarBahar: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["andar", "bahar"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = playAndarBahar(buildDeck(2));
+      const multiplier = andarBaharPayout(input.bet, result.winner);
+      const r = await settle(ctx.user.id, "andarbahar", input.stake, multiplier, `Joker ${result.jokerRank} — ${result.winner} wins in ${result.sequence.length} cards`);
+      return { ...result, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  // ----- Teen Patti -----
+  teenPatti: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["player", "dealer", "tie"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = playTeenPatti(buildDeck(2));
+      const multiplier = teenPattiPayout(input.bet, result.winner);
+      const r = await settle(ctx.user.id, "teenpatti", input.stake, multiplier, `You ${result.playerScore.label} vs Dealer ${result.dealerScore.label} — ${result.winner}`);
+      return { ...result, multiplier, payout: r.payout, balance: r.balance };
+    }),
 });
 
 export { cardLabel };

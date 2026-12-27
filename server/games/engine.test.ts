@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  baccaratSettle, baccaratValue, blackjackSettle, buildDeck, crashMultiplierAt, crashPoint,
-  dealerPlay, dicePayout, drawKeno, handTotal, kenoMultiplier, playBaccarat,
-  reactionMultiplier, rollDice, roulettePayout, spinRoulette, spinSlots,
-  spinWheel, type Card,
+  andarBaharPayout, baccaratSettle, baccaratValue, blackjackSettle, buildDeck, crashMultiplierAt, crashPoint,
+  dealerPlay, dicePayout, dragonTigerPayout, drawKeno, handTotal, kenoMultiplier, minesMultiplier,
+  placeMines, playAndarBahar, playBaccarat, playDragonTiger, playTeenPatti, plinkoDrop, plinkoMultiplier,
+  reactionMultiplier, rollDice, roulettePayout, spinRoulette, spinSlots, spinWheel,
+  teenPattiPayout, teenPattiScore, type Card,
 } from "./engine";
 
 const C = (rank: string, value: number): Card => ({ rank, suit: "♠", value });
@@ -119,5 +120,70 @@ describe("keno", () => {
   it("pays the paytable", () => {
     expect(kenoMultiplier([1, 2, 3], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).multiplier).toBe(45);
     expect(kenoMultiplier([1], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).multiplier).toBe(0);
+  });
+});
+
+describe("mines", () => {
+  it("places unique mines and grows multiplier with safe reveals", () => {
+    const mines = placeMines(25, 3);
+    expect(mines).toHaveLength(3);
+    expect(new Set(mines).size).toBe(3);
+    expect(minesMultiplier(25, 3, 0)).toBe(1);
+    expect(minesMultiplier(25, 3, 5)).toBeGreaterThan(minesMultiplier(25, 3, 1));
+    expect(minesMultiplier(25, 3, 1)).toBeGreaterThan(1);
+  });
+});
+
+describe("plinko", () => {
+  it("drops through 12 rows into a valid bin with edge payouts", () => {
+    for (let i = 0; i < 50; i++) {
+      const d = plinkoDrop(12);
+      expect(d.path).toHaveLength(12);
+      expect(d.bin).toBeGreaterThanOrEqual(0);
+      expect(d.bin).toBeLessThanOrEqual(12);
+    }
+    expect(plinkoMultiplier(0, 12)).toBe(16);
+    expect(plinkoMultiplier(6, 12)).toBe(0.5);
+  });
+});
+
+describe("dragon tiger", () => {
+  it("plays one card each and pays tie 8:1", () => {
+    const r = playDragonTiger(buildDeck(2));
+    expect(r.dragonValue).toBeGreaterThanOrEqual(1);
+    expect(dragonTigerPayout("tie", "tie")).toBe(9);
+    expect(dragonTigerPayout("dragon", "tiger")).toBe(0);
+    expect(r.winner).toBe(r.dragonValue === r.tigerValue ? "tie" : r.dragonValue > r.tigerValue ? "dragon" : "tiger");
+  });
+});
+
+describe("andar bahar", () => {
+  it("ends on the first card matching the joker rank", () => {
+    const r = playAndarBahar(buildDeck(2));
+    const last = r.sequence[r.sequence.length - 1];
+    expect(last.card.rank).toBe(r.jokerRank);
+    expect(last.side).toBe(r.winner);
+    expect(andarBaharPayout("andar", "andar")).toBe(1.9);
+    expect(andarBaharPayout("andar", "bahar")).toBe(0);
+  });
+});
+
+describe("teen patti", () => {
+  it("ranks trio above sequence above pair above high card", () => {
+    const trio = teenPattiScore([C("A", 11), C("A", 11), C("A", 11)]);
+    const pureSeq = teenPattiScore([C("A", 11), C("K", 10), C("Q", 10)]);
+    const pair = teenPattiScore([
+      { rank: "K", suit: "♠", value: 10 }, { rank: "K", suit: "♥", value: 10 }, { rank: "5", suit: "♦", value: 5 },
+    ]);
+    const high = teenPattiScore([
+      { rank: "A", suit: "♠", value: 11 }, { rank: "9", suit: "♥", value: 9 }, { rank: "5", suit: "♦", value: 5 },
+    ]);
+    expect(trio.category).toBeGreaterThan(pureSeq.category);
+    expect(pair.category).toBeGreaterThan(high.category);
+    expect(teenPattiPayout("tie", "tie")).toBe(1);
+    expect(teenPattiPayout("player", "dealer")).toBe(0);
+    const r = playTeenPatti(buildDeck(2));
+    expect(r.player).toHaveLength(3);
+    expect(r.dealer).toHaveLength(3);
   });
 });
