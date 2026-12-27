@@ -76,3 +76,56 @@ export const arcadeSettings = mysqlTable("arcade_settings", {
 });
 
 export type ArcadeSettingsRecord = typeof arcadeSettings.$inferSelect;
+
+/**
+ * Manual TrxID deposit/withdraw REVIEW requests (virtual points only).
+ * No payment provider, personal number, PIN/OTP or document data is stored.
+ * `trxId` is globally unique (normalized) so a reference can never be reused.
+ * Balance changes happen only when an admin approves (see server/payments).
+ */
+export const paymentRequests = mysqlTable("payment_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  type: mysqlEnum("type", ["DEPOSIT", "WITHDRAW"]).notNull(),
+  channel: mysqlEnum("channel", ["BKASH", "NAGAD", "ROCKET", "BANK", "CARD", "OTHER"]).notNull(),
+  amountPoints: int("amountPoints").notNull(),
+  trxId: varchar("trxId", { length: 32 }).notNull().unique(),
+  note: varchar("note", { length: 200 }),
+  status: mysqlEnum("status", ["PENDING", "APPROVED", "REJECTED"]).default("PENDING").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewedAt: timestamp("reviewedAt"),
+  reviewNote: varchar("reviewNote", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type PaymentRequest = typeof paymentRequests.$inferSelect;
+export type InsertPaymentRequest = typeof paymentRequests.$inferInsert;
+
+/** Append-only ledger: one row per APPROVED request, written in the same transaction as the wallet delta. */
+export const paymentLedger = mysqlTable("payment_ledger", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  paymentRequestId: int("paymentRequestId").notNull().unique(),
+  entryType: mysqlEnum("entryType", ["CREDIT", "DEBIT"]).notNull(),
+  amountPoints: int("amountPoints").notNull(),
+  balanceAfter: int("balanceAfter").notNull(),
+  trxId: varchar("trxId", { length: 32 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type PaymentLedgerEntry = typeof paymentLedger.$inferSelect;
+
+/** Immutable audit trail of every admin review decision. */
+export const paymentAuditLog = mysqlTable("payment_audit_log", {
+  id: int("id").autoincrement().primaryKey(),
+  paymentRequestId: int("paymentRequestId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  action: mysqlEnum("action", ["PAYMENT_APPROVED", "PAYMENT_REJECTED"]).notNull(),
+  trxId: varchar("trxId", { length: 32 }).notNull(),
+  amountPoints: int("amountPoints").notNull(),
+  note: varchar("note", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type PaymentAuditEntry = typeof paymentAuditLog.$inferSelect;

@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { blackjackHands, gameRounds, wallets } from "../../drizzle/schema";
 import { DEFAULT_ARCADE_SETTINGS, getArcadeSettings, scaleGrossPayout, type ArcadeSettings } from "./settings";
@@ -19,7 +19,10 @@ export async function ensureWallet(userId: number) {
   const rows = await db.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
   if (rows.length > 0) return rows[0];
   const settings = await getArcadeSettings();
-  await db.insert(wallets).values({ userId, balance: settings.startingBalance });
+  // A concurrent first request may create the wallet first; the unique
+  // userId constraint then keeps exactly one row (no double grant).
+  await db.insert(wallets).values({ userId, balance: settings.startingBalance })
+    .onDuplicateKeyUpdate({ set: { userId } });
   const created = await db.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
   return created[0];
 }
@@ -33,25 +36,34 @@ export async function debitStake(userId: number, stake: number, suppliedSettings
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
   const settings = suppliedSettings ?? await getArcadeSettings();
-  const wallet = await ensureWallet(userId);
   if (!Number.isInteger(stake) || stake < settings.minStake || stake > settings.maxStake) {
     throw new Error(`Stake must be between ${settings.minStake} and ${settings.maxStake} points`);
   }
-  if (wallet.balance < stake) throw new Error("Not enough points — claim a daily refill");
-  const newBalance = wallet.balance - stake;
-  await db.update(wallets).set({ balance: newBalance }).where(eq(wallets.id, wallet.id));
-  return newBalance;
+  await ensureWallet(userId);
+  // Atomic relative debit guarded by sufficient balance: concurrent requests
+  // cannot both spend the same points or drive the balance negative.
+  const result = await db.update(wallets)
+    .set({ balance: sql`${wallets.balance} - ${stake}` })
+    .where(and(eq(wallets.userId, userId), sql`${wallets.balance} >= ${stake}`));
+  const header = Array.isArray(result) ? result[0] : result;
+  if ((header as { affectedRows?: number } | null)?.affectedRows !== 1) {
+    throw new Error("Not enough points — claim a daily refill");
+  }
+  return getBalance(userId);
 }
 
 /** Credit payout (may be 0) and return new balance. */
 export async function creditPayout(userId: number, payout: number): Promise<number> {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  const wallet = await ensureWallet(userId);
+  await ensureWallet(userId);
   const amount = Math.max(0, Math.floor(payout));
-  const newBalance = wallet.balance + amount;
-  await db.update(wallets).set({ balance: newBalance }).where(eq(wallets.id, wallet.id));
-  return newBalance;
+  if (amount > 0) {
+    await db.update(wallets)
+      .set({ balance: sql`${wallets.balance} + ${amount}` })
+      .where(eq(wallets.userId, userId));
+  }
+  return getBalance(userId);
 }
 
 export async function recordRound(
@@ -82,11 +94,41 @@ export async function settleRound(
   suppliedSettings?: ArcadeSettings,
 ) {
   const settings = suppliedSettings ?? await getArcadeSettings();
-  await debitStake(userId, stake, settings);
   const basePayout = Math.floor(stake * payoutMultiplier);
   const payout = scaleGrossPayout(stake, basePayout, settings.profitFactor);
-  const balance = await creditPayout(userId, payout);
-  await recordRound(userId, game, stake, payout, detail);
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  if (!Number.isInteger(stake) || stake < settings.minStake || stake > settings.maxStake) {
+    throw new Error(`Stake must be between ${settings.minStake} and ${settings.maxStake} points`);
+  }
+  await ensureWallet(userId);
+  // One transaction: debit + credit + history either all land or none do,
+  // so a retry/switch can never double-count or lose a settled round.
+  const balance = await db.transaction(async (tx) => {
+    const debited = await tx.update(wallets)
+      .set({ balance: sql`${wallets.balance} - ${stake}` })
+      .where(and(eq(wallets.userId, userId), sql`${wallets.balance} >= ${stake}`));
+    const dHeader = Array.isArray(debited) ? debited[0] : debited;
+    if ((dHeader as { affectedRows?: number } | null)?.affectedRows !== 1) {
+      throw new Error("Not enough points — claim a daily refill");
+    }
+    let next = stake > 0 ? 0 : 0;
+    if (payout > 0) {
+      await tx.update(wallets)
+        .set({ balance: sql`${wallets.balance} + ${payout}` })
+        .where(eq(wallets.userId, userId));
+    }
+    await tx.insert(gameRounds).values({
+      userId,
+      game,
+      stake,
+      payout: Math.floor(payout),
+      detail: detail.slice(0, 500),
+    });
+    const rows = await tx.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
+    next = rows[0].balance;
+    return next;
+  });
   return { payout, balance };
 }
 
@@ -94,12 +136,24 @@ export async function claimRefill(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
   const settings = await getArcadeSettings();
-  const wallet = await ensureWallet(userId);
+  await ensureWallet(userId);
   const today = todayKey();
-  if (wallet.lastRefillDate === today) throw new Error("Daily refill already claimed today");
-  if (wallet.balance >= settings.refillThreshold) throw new Error(`Refill is available when your balance drops below ${settings.refillThreshold.toLocaleString()}`);
-  const balance = wallet.balance + settings.refillAmount;
-  await db.update(wallets).set({ balance, lastRefillDate: today }).where(eq(wallets.id, wallet.id));
+  // Atomic compare-and-set on (not refilled today AND below threshold):
+  // double-clicks/retries can only ever grant the refill once.
+  const result = await db.update(wallets)
+    .set({ balance: sql`${wallets.balance} + ${settings.refillAmount}`, lastRefillDate: today })
+    .where(and(
+      eq(wallets.userId, userId),
+      sql`(${wallets.lastRefillDate} IS NULL OR ${wallets.lastRefillDate} <> ${today})`,
+      sql`${wallets.balance} < ${settings.refillThreshold}`,
+    ));
+  const header = Array.isArray(result) ? result[0] : result;
+  if ((header as { affectedRows?: number } | null)?.affectedRows !== 1) {
+    const wallet = await ensureWallet(userId);
+    if (wallet.lastRefillDate === today) throw new Error("Daily refill already claimed today");
+    throw new Error(`Refill is available when your balance drops below ${settings.refillThreshold.toLocaleString()}`);
+  }
+  const balance = await getBalance(userId);
   return { balance, amount: settings.refillAmount };
 }
 

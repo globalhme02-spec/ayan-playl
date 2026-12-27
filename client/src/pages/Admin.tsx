@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
-import { ArrowLeft, LockKeyhole, Save, RotateCcw, Settings2 } from "lucide-react";
+import { ArrowLeft, Check, Landmark, LockKeyhole, Save, RotateCcw, Settings2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -94,6 +94,143 @@ function FieldGroup({
   );
 }
 
+const CHANNEL_LABELS: Record<string, string> = {
+  BKASH: "bKash", NAGAD: "Nagad", ROCKET: "Rocket", BANK: "Bank transfer", CARD: "Card", OTHER: "Other",
+};
+
+function statusPill(status: string) {
+  if (status === "APPROVED") return "bg-emerald-400/15 text-emerald-200 border-emerald-300/30";
+  if (status === "REJECTED") return "bg-rose-400/15 text-rose-200 border-rose-300/30";
+  return "bg-amber-400/15 text-amber-200 border-amber-300/30";
+}
+
+function PaymentReviews() {
+  const utils = trpc.useUtils();
+  const [filter, setFilter] = useState<"PENDING" | "APPROVED" | "REJECTED" | "ALL">("PENDING");
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const listQ = trpc.admin.payments.list.useQuery(
+    filter === "ALL" ? {} : { status: filter },
+    { refetchOnWindowFocus: false },
+  );
+  const auditQ = trpc.admin.payments.audit.useQuery(undefined, { refetchOnWindowFocus: false });
+  const reviewMut = trpc.admin.payments.review.useMutation({
+    onSuccess: async (result) => {
+      toast.success(
+        result.status === "APPROVED"
+          ? `Approved ${result.type === "DEPOSIT" ? "deposit" : "withdrawal"} of ${result.amountPoints.toLocaleString()} pts (ref ${result.trxId}).`
+          : `Request ${result.trxId} rejected. No balance change.`,
+      );
+      await utils.admin.payments.list.invalidate();
+      await utils.admin.payments.audit.invalidate();
+      await utils.games.wallet.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const review = (id: number, action: "APPROVE" | "REJECT") => {
+    if (reviewMut.isPending) return;
+    const note = (notes[id] ?? "").trim();
+    reviewMut.mutate({ id, action, note: note || undefined });
+  };
+
+  return (
+    <section className="space-y-3 rounded-3xl border border-white/10 bg-white/[0.035] p-4 sm:p-5" aria-labelledby="payment-reviews-title">
+      <div className="flex items-start gap-3">
+        <div className="rounded-2xl bg-emerald-400/15 p-3 text-emerald-200"><Landmark className="h-5 w-5" /></div>
+        <div>
+          <h2 id="payment-reviews-title" className="text-lg font-black text-white">Manual payment reviews</h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+            Players submit a TrxID/reference; nothing changes until you approve or reject here. Approval updates the
+            wallet, the append-only ledger and the audit log in one transaction. A request can be processed only
+            once — double approval is blocked. Verify the reference in your own payment app before approving.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter requests">
+        {(["PENDING", "APPROVED", "REJECTED", "ALL"] as const).map((value) => (
+          <Button
+            key={value}
+            type="button"
+            size="sm"
+            variant={filter === value ? "default" : "outline"}
+            onClick={() => setFilter(value)}
+            className={filter === value ? "rounded-full bg-amber-400 font-bold text-slate-950 hover:bg-amber-300" : "rounded-full border-white/15 bg-white/5 text-white hover:bg-white/10"}
+          >
+            {value}
+          </Button>
+        ))}
+      </div>
+
+      {listQ.isPending ? <p className="text-sm text-slate-400">Loading requests…</p>
+        : listQ.isError ? <div role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-rose-200">Could not load payment requests: {listQ.error.message}</div>
+        : !listQ.data?.length ? <p className="rounded-2xl border border-white/10 bg-slate-950/40 p-4 text-sm text-slate-400">No {filter === "ALL" ? "" : `${filter.toLowerCase()} `}requests found.</p>
+        : (
+          <ul className="space-y-2">
+            {listQ.data.map((r) => (
+              <li key={r.id} className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <b className="text-white">{r.type === "DEPOSIT" ? "Deposit" : "Withdraw"} · {CHANNEL_LABELS[r.channel] ?? r.channel}</b>
+                    <span className="block text-xs tabular-nums text-slate-400">
+                      {r.amountPoints.toLocaleString()} pts · Player #{r.userId} · Ref <span className="font-bold text-slate-200">{r.trxId}</span>
+                    </span>
+                    <span className="block text-[11px] text-slate-500">
+                      Submitted {new Date(r.createdAt).toLocaleString()}
+                      {r.reviewedAt ? ` · Reviewed ${new Date(r.reviewedAt).toLocaleString()} by #${r.reviewedBy}` : ""}
+                    </span>
+                    {r.note && <span className="mt-1 block text-xs text-slate-400">Player note: {r.note}</span>}
+                    {r.reviewNote && <span className="block text-xs text-slate-400">Review note: {r.reviewNote}</span>}
+                  </div>
+                  <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black tracking-wide ${statusPill(r.status)}`}>{r.status}</span>
+                </div>
+                {r.status === "PENDING" && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={notes[r.id] ?? ""}
+                      onChange={(event) => setNotes((current) => ({ ...current, [r.id]: event.currentTarget.value }))}
+                      placeholder="Review note (optional)"
+                      aria-label={`Review note for request ${r.trxId}`}
+                      className="h-10 rounded-xl border border-white/15 bg-slate-900 px-3 text-sm text-white outline-none focus:border-amber-300"
+                    />
+                    <Button type="button" disabled={reviewMut.isPending} onClick={() => review(r.id, "APPROVE")} className="rounded-xl bg-emerald-400 font-black text-slate-950 hover:bg-emerald-300 disabled:opacity-50">
+                      <Check className="mr-1.5 h-4 w-4" /> Approve
+                    </Button>
+                    <Button type="button" variant="outline" disabled={reviewMut.isPending} onClick={() => review(r.id, "REJECT")} className="rounded-xl border-rose-300/40 bg-rose-500/10 font-bold text-rose-100 hover:bg-rose-500/20 disabled:opacity-50">
+                      <X className="mr-1.5 h-4 w-4" /> Reject
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+      <div>
+        <h3 className="text-sm font-black text-white">Recent audit trail</h3>
+        {auditQ.isPending ? <p className="mt-2 text-sm text-slate-400">Loading audit log…</p>
+          : auditQ.isError ? <p role="alert" className="mt-2 text-sm text-rose-300">Could not load audit log: {auditQ.error.message}</p>
+          : !auditQ.data?.length ? <p className="mt-2 text-sm text-slate-400">No reviews yet.</p>
+          : (
+            <ul className="mt-2 divide-y divide-white/5">
+              {auditQ.data.slice(0, 15).map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="text-slate-300">
+                    <b className={a.action === "PAYMENT_APPROVED" ? "text-emerald-300" : "text-rose-300"}>{a.action === "PAYMENT_APPROVED" ? "Approved" : "Rejected"}</b>
+                    <span className="block text-xs tabular-nums text-slate-400">{a.amountPoints.toLocaleString()} pts · Ref {a.trxId} · by admin #{a.actorUserId}</span>
+                  </span>
+                  <span className="shrink-0 text-[10px] text-slate-500">{new Date(a.createdAt).toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+      </div>
+    </section>
+  );
+}
+
 export default function AdminPage() {
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
@@ -175,7 +312,7 @@ export default function AdminPage() {
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-200">Owner controls</p>
               <h2 className="mt-1 text-2xl font-black">Arcade settings</h2>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">These bounded settings are enforced by the server and disclosed to players. They affect virtual points only; there are no deposits, withdrawals, cash value, or prize redemption.</p>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">These bounded settings are enforced by the server and disclosed to players. They affect virtual points only. Manual deposit/withdraw requests below are review-only: the app never collects or pays out real money automatically, and points have no cash value.</p>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
@@ -185,6 +322,8 @@ export default function AdminPage() {
             <Metric label="Published profit factor" value={`${settings.profitFactor.toFixed(2)}×`} />
           </div>
         </div>
+
+        <PaymentReviews />
 
         {settingsQ.isPending ? <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-400">Loading server settings…</div>
           : settingsQ.isError ? <div role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-5 text-sm text-rose-200">Could not load owner settings: {settingsQ.error.message}</div>

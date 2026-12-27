@@ -1,7 +1,7 @@
 # Ayan Play — Requirements
 
 ## Product
-A polished, mobile-first virtual-points arcade for an international audience. The complete player-facing interface is English-only. It offers 10 distinct, independently playable game modes with real-world-inspired rules and more tactile, staged gameplay feedback. This is a virtual-points simulation only: no real money, deposits, withdrawals, cash conversion, payments, or redeemable prizes. All balances and payouts are virtual points with no monetary value.
+A polished, mobile-first virtual-points arcade for an international audience. The complete player-facing interface is English-only. It offers 15 distinct, independently playable game modes with real-world-inspired rules and more tactile, staged gameplay feedback. All balances and payouts are virtual points with no monetary value. The app itself never collects, holds, or pays out real money automatically and there is no cash conversion or redeemable prize. A manual review-request form lets a player record a deposit/withdrawal reference (TrxID) for the owner to check in their own payment app; points move only after owner approval.
 
 ## Games and direct routes
 - `/games/crash` — Crash: rising multiplier, visible live trajectory, and timed cash-out.
@@ -14,13 +14,25 @@ A polished, mobile-first virtual-points arcade for an international audience. Th
 - `/games/baccarat` — Punto Banco with third-card rules, banker commission, and staged card reveal.
 - `/games/dice` — two-dice Under/Over/Exactly 7; 7 pushes Under/Over bets, with a clear roll reveal.
 - `/games/keno` — choose 1–5 numbers from 1–40; draw 10 numbers with a defined paytable and staged draw reveal.
+- `/games/mines` — 5×5 Mines with cash-out multiplier and mine reveal.
+- `/games/plinko` — 12-row Plinko with bin multipliers.
+- `/games/dragontiger` — Dragon Tiger single-card duel.
+- `/games/andarbahar` — Andar Bahar joker-sequence duel.
+- `/games/teenpatti` — Teen Patti three-card showdown.
 
 ## Wallet and game rules
-New players receive a configurable starting balance of virtual points. Stake validation, game outcomes, payouts, and balance changes are server-authoritative. Stakes are integer virtual points within the configured min/max limits, capped by balance; balances cannot be negative. Each settled round is saved to player history. A configurable daily refill is available once per calendar day when balance is below the configured threshold. Blackjack hands persist so an interrupted hand can be resumed.
+New players receive a configurable starting balance of virtual points. Stake validation, game outcomes, payouts, and balance changes are server-authoritative and atomic: stakes are debited with a balance-guarded relative update, each settled round (debit + credit + history) commits in one transaction, and the daily refill is a compare-and-set on (not refilled today AND below threshold), so switching games, reloads, double-clicks, or retries cannot double-count, double-spend, or destroy a balance. Stakes are integer virtual points within the configured min/max limits, capped by balance; balances cannot be negative. Each settled round is saved to player history. A configurable daily refill is available once per calendar day when balance is below the configured threshold. Blackjack hands persist so an interrupted hand can be resumed.
+
+## Manual deposit/withdraw review requests
+- A signed-in player can submit a DEPOSIT or WITHDRAW request with channel (bKash, Nagad, Rocket, bank, card, other), a whole-point amount (10–1,000,000), and a TrxID/reference. The request is stored as PENDING and the balance does not change.
+- References are normalized (spaces/hyphens removed, upper-case) and globally unique: a duplicate TrxID is blocked with a clear error. No personal number, PIN/OTP, password, card number, or document data is requested or stored; the form warns players never to enter those.
+- Only the owner/admin can approve or reject, from `/admin`. Review is an atomic compare-and-set (PENDING → APPROVED/REJECTED) in one transaction with the wallet delta, an append-only ledger entry, and an immutable audit row. A second approve/reject of the same request is rejected. Approving a withdrawal the player can no longer cover fails and leaves the request PENDING for the owner to reject.
+- Players can list their own requests and approved ledger entries. Points remain virtual demo points with no cash value, redemption, or automatic money movement.
 
 ## Owner-only Admin Panel
 - A stable `/admin` route is available only to the site's owner/admin account; server procedures enforce authorization independently of the UI.
 - The panel can configure starting points for new accounts, minimum/maximum stake, daily refill amount/threshold, Fishing session duration, client-side animation speed, and a published profit factor applied to winning profit portions.
+- The panel also lists manual payment requests (filterable by PENDING/APPROVED/REJECTED) with approve/reject actions and shows the recent audit trail.
 - Settings are persisted server-side, strictly bounded, validated again by game procedures, and visible to players before they play. Existing balances are not retroactively changed; open rounds use their captured settings.
 - The public profit factor scales virtual-point profit only; it does not alter random outcomes, target players, change odds, or affect push/refund amounts. All player-facing paytable/rule disclosures must make the factor clear.
 - Settings changes show their update time and administrator attribution. Only the owner may change them; there is no hidden outcome or player-targeting control.
@@ -30,4 +42,4 @@ New players receive a configurable starting balance of virtual points. Stake val
 English-only interface, clear virtual-points disclosure, mobile-first layout, independent game routes, accessible labels and touch controls, optional sound/vibration feedback, and 18+ entertainment notice. Sound starts only after user interaction. Motion should respect reduced-motion preferences; animation-speed controls affect presentation only, never game outcomes.
 
 ## Auth and hosting
-Manus OAuth is used for player accounts. Protected server procedures gate wallet and gameplay. The public website remains a virtual-points demo; it does not provide real-money gambling or cash redemption. The owner account receives the site admin role from the configured owner identity; no client-provided role can grant access.
+Manus OAuth is used for player accounts via the platform webdev.v1 contract: the browser starts at the platform portal `/app-auth` (or `/api/oauth/start` for Google/Microsoft/GitHub), the callback verifies a one-time `__Host-` state nonce cookie before exchanging the code server-side, and the app session uses the `webdev_app_session` cookie (`HttpOnly; SameSite=None; Secure`, one year) validated with HS256 against `MANUS_JWT_SECRET` and `MANUS_PROJECT_ID`. Required environment: `MANUS_PROJECT_ID`, `MANUS_JWT_SECRET`, `MANUS_OAUTH_API_URL`, `MANUS_OAUTH_PORTAL_URL`, `DATABASE_URL`, and `OWNER_OPEN_ID`. Protected server procedures gate wallet, gameplay, and payment requests; admin procedures additionally require the server-derived admin role. The owner account receives the site admin role from the configured owner identity; no client-provided role can grant access.

@@ -10,6 +10,7 @@ import { BaccaratGame, BlackjackGame, RouletteGame } from "../games/TableGames";
 import { DiceGame, FishingGame, KenoGame } from "../games/ArcadeGames";
 import { AndarBaharGame, DragonTigerGame, MinesGame, PlinkoGame, TeenPattiGame } from "../games/ModernGames";
 import { DEFAULT_PUBLIC_GAME_SETTINGS, PublicSettingsProvider, type PublicGameSettings } from "../games/settings";
+import { PaymentsPanel } from "../components/PaymentsPanel";
 
 type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno" | "mines" | "plinko" | "dragontiger" | "andarbahar" | "teenpatti";
 
@@ -179,14 +180,16 @@ export default function Home() {
                 </div>
               )}
 
+              <PaymentsPanel onBalance={onBalance} />
+
               <LobbyGrid onPick={(id) => setLocation(`/games/${id}`)} loggedIn settings={rules} />
             </div>
           )}
         </main>
 
         <footer className="mx-auto max-w-3xl px-4 pb-8 text-center text-[11px] leading-relaxed text-slate-500">
-          Ayan Play uses virtual points only — no real-money betting, deposits, withdrawals, or cash conversion.
-          Points have no monetary value. 18+ entertainment only.
+          Ayan Play uses virtual points only. Deposit/withdraw forms submit a manual review request — the app
+          itself never collects or pays out real money, and points have no cash value or redemption. 18+ entertainment only.
         </footer>
       </div>
     </PublicSettingsProvider>
