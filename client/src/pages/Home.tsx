@@ -1,7 +1,7 @@
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { startLogin } from "@/const";
-import { ArrowLeft, Coins, Gift, History, LogIn, Settings2, Trophy } from "lucide-react";
+import { ArrowLeft, Coins, Gift, History, LogIn, Receipt, Search, Settings2, Trophy, X } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -9,10 +9,22 @@ import { CrashGame, ReactionGame, SlotsGame, WheelGame } from "../games/SimpleGa
 import { BaccaratGame, BlackjackGame, RouletteGame } from "../games/TableGames";
 import { DiceGame, FishingGame, KenoGame } from "../games/ArcadeGames";
 import { AndarBaharGame, DragonTigerGame, MinesGame, PlinkoGame, TeenPattiGame } from "../games/ModernGames";
+import { CardMatchGame, ColorWheelGame, CoinFlipGame, DiceRollGame, FruitSlotsGame, HiLoDiceGame, HiLoGame, Keno80Game, LimboGame, Lucky7Game, NumberRushGame, SevenUpDownGame, SicBoGame, TargetShotGame, TowersGame, TreasureGame, WarGame } from "../games/ExpansionGames";
 import { DEFAULT_PUBLIC_GAME_SETTINGS, PublicSettingsProvider, type PublicGameSettings } from "../games/settings";
 import { PaymentsPanel } from "../components/PaymentsPanel";
 
-type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno" | "mines" | "plinko" | "dragontiger" | "andarbahar" | "teenpatti";
+type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno" | "mines" | "plinko" | "dragontiger" | "andarbahar" | "teenpatti" | "coinflip" | "hilo" | "sicbo" | "limbo" | "towers" | "keno80" | "war" | "sevenupdown" | "colorwheel" | "numberrush" | "diceroll" | "fruitslots" | "hilodice" | "cardmatch" | "treasure" | "targetshot" | "lucky7";
+
+const CATEGORIES = ["All", "Arcade", "Cards", "Dice", "Numbers", "Slots", "Table"] as const;
+const CATEGORY_OF: Record<GameId, string> = {
+  crash: "Arcade", slots: "Slots", fishing: "Arcade", wheel: "Slots", reaction: "Arcade",
+  roulette: "Table", blackjack: "Cards", baccarat: "Cards", dice: "Dice", keno: "Numbers",
+  mines: "Arcade", plinko: "Arcade", dragontiger: "Cards", andarbahar: "Cards", teenpatti: "Cards",
+  coinflip: "Arcade", hilo: "Cards", sicbo: "Dice", limbo: "Numbers", towers: "Arcade",
+  keno80: "Numbers", war: "Cards", sevenupdown: "Dice", colorwheel: "Slots", numberrush: "Numbers",
+  diceroll: "Dice", fruitslots: "Slots", hilodice: "Dice", cardmatch: "Cards", treasure: "Arcade",
+  targetshot: "Arcade", lucky7: "Slots",
+};
 
 const GAMES: { id: GameId; name: string; icon: string; tag: string; desc: string; grad: string }[] = [
   { id: "crash", name: "Crash", icon: "🚀", tag: "HOT", desc: "Ride the rising multiplier and cash out in time.", grad: "from-rose-500/30 to-orange-500/10" },
@@ -30,6 +42,23 @@ const GAMES: { id: GameId; name: string; icon: string; tag: string; desc: string
   { id: "dragontiger", name: "Dragon Tiger", icon: "🐉", tag: "8:1", desc: "One card each — higher card wins, ties pay 8:1.", grad: "from-rose-500/30 to-amber-500/10" },
   { id: "andarbahar", name: "Andar Bahar", icon: "🃏", tag: "0.9:1", desc: "First card matching the joker rank wins its side.", grad: "from-sky-500/30 to-cyan-500/10" },
   { id: "teenpatti", name: "Teen Patti", icon: "🃏", tag: "TRIO", desc: "Three-card hands — Trio to High Card ranking.", grad: "from-amber-500/30 to-red-500/10" },
+  { id: "coinflip", name: "Coin Flip", icon: "🪙", tag: "1.95x", desc: "Heads or tails — call the landing side.", grad: "from-yellow-500/30 to-amber-500/10" },
+  { id: "hilo", name: "Hi-Lo Cards", icon: "🃏", tag: "9x", desc: "Next card higher, lower, or same rank? Same pays 9x.", grad: "from-violet-500/30 to-purple-500/10" },
+  { id: "sicbo", name: "Sic Bo", icon: "🎲", tag: "180x", desc: "Three dice — Big, Small, exact totals, triples.", grad: "from-rose-500/30 to-red-500/10" },
+  { id: "limbo", name: "Limbo", icon: "🎯", tag: "100x", desc: "Pick a target multiplier and beat the drawn point.", grad: "from-cyan-500/30 to-sky-500/10" },
+  { id: "towers", name: "Towers", icon: "🏰", tag: "6,400x", desc: "One safe tile per floor — climb up to 8 floors.", grad: "from-indigo-500/30 to-blue-500/10" },
+  { id: "keno80", name: "Keno 80", icon: "🎱", tag: "100,000x", desc: "Pick 1–10 numbers from 1–80 · 20 drawn.", grad: "from-emerald-500/30 to-green-500/10" },
+  { id: "war", name: "War", icon: "⚔️", tag: "11x", desc: "One card each — higher card wins, tie pays 11x.", grad: "from-red-500/30 to-rose-500/10" },
+  { id: "sevenupdown", name: "Seven Up Down", icon: "🎲", tag: "5x", desc: "Two dice — under 7, over 7, or exactly 7.", grad: "from-orange-500/30 to-amber-500/10" },
+  { id: "colorwheel", name: "Color Wheel", icon: "🎡", tag: "14x", desc: "15 segments — red, black, or lucky green.", grad: "from-slate-500/30 to-zinc-500/10" },
+  { id: "numberrush", name: "Number Rush", icon: "🔢", tag: "9.5x", desc: "Pick 1–10 — exact hit pays 9.5x.", grad: "from-fuchsia-500/30 to-pink-500/10" },
+  { id: "diceroll", name: "Dice Roll", icon: "🎲", tag: "5.7x", desc: "Single die — exact number or over/under 3.5.", grad: "from-sky-500/30 to-blue-500/10" },
+  { id: "fruitslots", name: "Fruit Slots", icon: "🍉", tag: "120x", desc: "Three fruit reels — watermelon triple pays 120x.", grad: "from-lime-500/30 to-green-500/10" },
+  { id: "hilodice", name: "Hi-Lo Dice", icon: "🎲", tag: "2.85x", desc: "Low 1–2, Mid 3–4, or High 5–6 — pays 2.85x.", grad: "from-teal-500/30 to-cyan-500/10" },
+  { id: "cardmatch", name: "Card Match", icon: "🃏", tag: "1.95x", desc: "Guess the color of the next card — red or black.", grad: "from-stone-500/30 to-neutral-500/10" },
+  { id: "treasure", name: "Treasure Hunt", icon: "🎁", tag: "25x", desc: "Open a chest — silver to the crown prize.", grad: "from-yellow-600/30 to-amber-600/10" },
+  { id: "targetshot", name: "Target Shot", icon: "🏹", tag: "40x", desc: "Archery rings 0–10 — bullseye pays 40x.", grad: "from-zinc-500/30 to-stone-500/10" },
+  { id: "lucky7", name: "Lucky 7", icon: "7️⃣", tag: "100x", desc: "Three digits — 777 jackpot, pairs of 7s pay big.", grad: "from-red-500/30 to-orange-500/10" },
 ];
 
 export default function Home() {
@@ -104,7 +133,7 @@ export default function Home() {
                 <div className="text-6xl">🎮</div>
                 <h2 className="mt-3 text-2xl font-black">Welcome to Ayan Play!</h2>
                 <p className="mx-auto mt-2 max-w-md text-sm text-slate-300">
-                  Play 15 distinct games with real-rule-inspired gameplay using virtual points only. Sign in to receive <b className="text-amber-300">{rules.startingBalance.toLocaleString()} free points</b> — no deposits, no real money, just for fun.
+                  Play 32 distinct games with real-rule-inspired gameplay using virtual points only. Sign in to receive <b className="text-amber-300">{rules.startingBalance.toLocaleString()} free points</b> — no deposits, no real money, just for fun.
                 </p>
                 <Button onClick={() => startLogin()} className="mt-4 h-13 rounded-2xl bg-amber-400 px-8 py-3 text-base font-black text-slate-950 hover:bg-amber-300">
                   <LogIn className="mr-2 h-5 w-5" /> Sign in for {rules.startingBalance.toLocaleString()} points
@@ -138,6 +167,23 @@ export default function Home() {
               {active === "dragontiger" && <DragonTigerGame balance={balance} onBalance={onBalance} />}
               {active === "andarbahar" && <AndarBaharGame balance={balance} onBalance={onBalance} />}
               {active === "teenpatti" && <TeenPattiGame balance={balance} onBalance={onBalance} />}
+              {active === "coinflip" && <CoinFlipGame balance={balance} onBalance={onBalance} />}
+              {active === "hilo" && <HiLoGame balance={balance} onBalance={onBalance} />}
+              {active === "sicbo" && <SicBoGame balance={balance} onBalance={onBalance} />}
+              {active === "limbo" && <LimboGame balance={balance} onBalance={onBalance} />}
+              {active === "towers" && <TowersGame balance={balance} onBalance={onBalance} />}
+              {active === "keno80" && <Keno80Game balance={balance} onBalance={onBalance} />}
+              {active === "war" && <WarGame balance={balance} onBalance={onBalance} />}
+              {active === "sevenupdown" && <SevenUpDownGame balance={balance} onBalance={onBalance} />}
+              {active === "colorwheel" && <ColorWheelGame balance={balance} onBalance={onBalance} />}
+              {active === "numberrush" && <NumberRushGame balance={balance} onBalance={onBalance} />}
+              {active === "diceroll" && <DiceRollGame balance={balance} onBalance={onBalance} />}
+              {active === "fruitslots" && <FruitSlotsGame balance={balance} onBalance={onBalance} />}
+              {active === "hilodice" && <HiLoDiceGame balance={balance} onBalance={onBalance} />}
+              {active === "cardmatch" && <CardMatchGame balance={balance} onBalance={onBalance} />}
+              {active === "treasure" && <TreasureGame balance={balance} onBalance={onBalance} />}
+              {active === "targetshot" && <TargetShotGame balance={balance} onBalance={onBalance} />}
+              {active === "lucky7" && <Lucky7Game balance={balance} onBalance={onBalance} />}
             </div>
           ) : (
             <div className="space-y-4">
@@ -157,26 +203,41 @@ export default function Home() {
               </div>
 
               {showHistory && (
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
-                  <h3 className="mb-2 flex items-center gap-2 font-bold"><Trophy className="h-4 w-4 text-amber-400" /> Recent rounds</h3>
-                  {historyQ.isPending ? <p className="text-sm text-slate-400">Loading…</p>
-                    : !historyQ.data?.length ? <p className="text-sm text-slate-400">No rounds yet — play a game to get started!</p>
-                      : (
-                        <ul className="divide-y divide-white/5">
-                          {historyQ.data.map((r) => (
-                            <li key={r.id} className="flex items-center justify-between py-2 text-sm">
-                              <span>
-                                <b className="capitalize">{r.game}</b>
-                                <span className="block text-xs text-slate-400">{r.detail}</span>
-                              </span>
-                              <span className={`font-bold tabular-nums ${r.payout > r.stake ? "text-emerald-300" : r.payout === r.stake ? "text-slate-300" : "text-rose-300"}`}>
-                                {r.payout > r.stake ? `+${r.payout - r.stake}` : r.payout === r.stake ? "±0" : `−${r.stake - r.payout}`}
-                                <span className="block text-right text-[10px] font-normal text-slate-500">{new Date(r.createdAt).toLocaleString()}</span>
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-label="Bet slip and history">
+                  <button type="button" aria-label="Close history" onClick={() => setShowHistory(false)} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
+                  <div className="relative flex h-full w-full max-w-md flex-col overflow-hidden bg-[#0d1330] shadow-2xl animate-in slide-in-from-right duration-200">
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                      <h3 className="flex items-center gap-2 font-black"><Receipt className="h-4 w-4 text-amber-400" /> Bet Slip · History</h3>
+                      <Button size="icon" variant="ghost" onClick={() => setShowHistory(false)} aria-label="Close" className="text-white hover:bg-white/10"><X className="h-5 w-5" /></Button>
+                    </div>
+                    {historyQ.data && historyQ.data.length > 0 && (
+                      <div className="grid grid-cols-3 gap-2 border-b border-white/10 px-4 py-3 text-center">
+                        <div><div className="text-lg font-black tabular-nums">{historyQ.data.length}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">Rounds</div></div>
+                        <div><div className="text-lg font-black tabular-nums text-emerald-300">+{historyQ.data.reduce((s, r) => s + Math.max(0, r.payout - r.stake), 0).toLocaleString()}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">Won</div></div>
+                        <div><div className="text-lg font-black tabular-nums text-rose-300">−{historyQ.data.reduce((s, r) => s + Math.max(0, r.stake - r.payout), 0).toLocaleString()}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">Lost</div></div>
+                      </div>
+                    )}
+                    <div className="flex-1 overflow-y-auto px-4 py-2">
+                      {historyQ.isPending ? <p className="py-6 text-sm text-slate-400">Loading…</p>
+                        : !historyQ.data?.length ? <p className="py-6 text-sm text-slate-400">No rounds yet — play a game to get started!</p>
+                          : (
+                            <ul className="divide-y divide-white/5">
+                              {historyQ.data.map((r) => (
+                                <li key={r.id} className="flex items-center justify-between py-2.5 text-sm">
+                                  <span>
+                                    <b className="capitalize">{r.game}</b>
+                                    <span className="block text-xs text-slate-400">{r.detail}</span>
+                                  </span>
+                                  <span className={`font-bold tabular-nums ${r.payout > r.stake ? "text-emerald-300" : r.payout === r.stake ? "text-slate-300" : "text-rose-300"}`}>
+                                    {r.payout > r.stake ? `+${r.payout - r.stake}` : r.payout === r.stake ? "±0" : `−${r.stake - r.payout}`}
+                                    <span className="block text-right text-[10px] font-normal text-slate-500">{new Date(r.createdAt).toLocaleString()}</span>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -197,13 +258,38 @@ export default function Home() {
 }
 
 function LobbyGrid({ onPick, loggedIn, settings }: { onPick: (id: GameId) => void; loggedIn: boolean; settings: PublicGameSettings }) {
+  const [query, setQuery] = useState("");
+  const [cat, setCat] = useState<string>("All");
+  const q = query.trim().toLowerCase();
+  const visible = GAMES.filter((g) =>
+    (cat === "All" || CATEGORY_OF[g.id] === cat) &&
+    (!q || `${g.name} ${g.desc} ${g.tag}`.toLowerCase().includes(q)));
   return (
     <div>
-      <h2 className="mb-2 text-base font-black">🎲 Choose a game <span className="text-xs font-normal text-slate-400">(15 games)</span></h2>
+      <h2 className="mb-2 text-base font-black">🎲 Choose a game <span className="text-xs font-normal text-slate-400">(32 games)</span></h2>
+      <label className="mb-2 flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-3 focus-within:border-amber-300/60">
+        <Search className="h-4 w-4 shrink-0 text-slate-400" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search games…" inputMode="search"
+          className="h-11 w-full bg-transparent text-sm font-semibold text-white outline-none placeholder:text-slate-500" />
+        {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="text-slate-400 hover:text-white"><X className="h-4 w-4" /></button>}
+      </label>
+      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {CATEGORIES.map((c) => (
+          <button key={c} type="button" onClick={() => setCat(c)}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${cat === c ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-200 hover:bg-white/20"}`}>{c}</button>
+        ))}
+      </div>
+      {visible.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-white/15 p-8 text-center">
+          <div className="text-4xl">🔍</div>
+          <p className="mt-2 text-sm text-slate-300">No games match “{query}”{cat !== "All" ? ` in ${cat}` : ""}.</p>
+          <Button type="button" onClick={() => { setQuery(""); setCat("All"); }} className="mt-3 rounded-full bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">Show all 32 games</Button>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 gap-3">
-        {GAMES.map((g) => (
+        {visible.map((g) => (
           <button key={g.id} type="button" onClick={() => onPick(g.id)}
-            className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br ${g.grad} p-4 text-left transition hover:border-amber-300/50 hover:brightness-125`}>
+            className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br ${g.grad} p-4 text-left transition hover:border-amber-300/50 hover:brightness-125 active:scale-[0.98]`}>
             <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">{g.id === "fishing" ? `${settings.fishingSessionSeconds}s` : g.tag}</span>
             <div className="text-4xl">{g.icon}</div>
             <div className="mt-2 font-black leading-tight">{g.name}</div>
@@ -214,6 +300,7 @@ function LobbyGrid({ onPick, loggedIn, settings }: { onPick: (id: GameId) => voi
           </button>
         ))}
       </div>
+      )}
     </div>
   );
 }

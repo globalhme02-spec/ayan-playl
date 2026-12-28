@@ -7,6 +7,12 @@ import {
   placeMines, playAndarBahar, playBaccarat, playDragonTiger, playTeenPatti, plinkoDrop, plinkoMultiplier,
   randInt, reactionMultiplier, rollDice, rouletteLabel, roulettePayout, spinRoulette,
   spinSlots, spinWheel, teenPattiPayout, WHEEL_SEGMENTS, type Card, type RouletteBet,
+  // expansion pack (17 more games, total 32)
+  flipCoin, coinFlipPayout, playHiLo, rollSicBo, sicBoPayout, limboPoint, limboPayout,
+  towerSafeTiles, towerMultiplier, TOWER_MAX_FLOOR, drawKeno80, keno80Multiplier,
+  playWar, warPayout, sevenUpDownPayout, spinColorWheel, colorWheelPayout,
+  numberRushResult, numberRushPayout, rollSingleDie, diceRollPayout, diceExactPayout,
+  spinFruitSlots, hiLoDicePayout, playCardMatch, treasureOutcome, targetShot, playLucky7,
 } from "./engine";
 import {
   claimRefill, clearBlackjackHand, creditPayout, debitStake, ensureWallet,
@@ -424,6 +430,155 @@ export const gamesRouter = router({
       const r = await settle(ctx.user.id, "teenpatti", input.stake, multiplier, `You ${result.playerScore.label} vs Dealer ${result.dealerScore.label} — ${result.winner}`);
       return { ...result, multiplier, payout: r.payout, balance: r.balance };
     }),
+
+  // ----- Expansion pack (17 more games) -----
+  coinFlip: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["heads", "tails"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = flipCoin();
+      const multiplier = coinFlipPayout(input.bet, result);
+      const r = await settle(ctx.user.id, "coinflip", input.stake, multiplier, `Coin landed ${result} — bet ${input.bet}`);
+      return { result, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  hiLo: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), guess: z.enum(["higher", "lower", "same"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = playHiLo(buildDeck(1), input.guess);
+      const r = await settle(ctx.user.id, "hilo", input.stake, result.multiplier, `${cardLabel(result.current)} (${result.currentValue}) → ${cardLabel(result.next)} (${result.nextValue}) — ${result.outcome}`);
+      return { ...result, payout: r.payout, balance: r.balance };
+    }),
+
+  sicBo: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.string().min(1).max(16) }))
+    .mutation(async ({ ctx, input }) => {
+      const valid = input.bet === "big" || input.bet === "small" || input.bet === "triple" ||
+        /^total:(4|5|6|7|8|9|10|11|12|13|14|15|16|17)$/.test(input.bet) ||
+        /^triple:[1-6]$/.test(input.bet);
+      if (!valid) fail("Invalid Sic Bo bet");
+      const roll = rollSicBo();
+      const multiplier = sicBoPayout(input.bet, roll.dice, roll.total);
+      const r = await settle(ctx.user.id, "sicbo", input.stake, multiplier, `Dice ${roll.dice.join("+")}=${roll.total} — bet ${input.bet}`);
+      return { ...roll, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  limbo: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), target: z.number().min(1.01).max(100) }))
+    .mutation(async ({ ctx, input }) => {
+      const point = limboPoint();
+      const multiplier = limboPayout(input.target, point);
+      const r = await settle(ctx.user.id, "limbo", input.stake, multiplier, `Target ${input.target.toFixed(2)}x — point ${point.toFixed(2)}x`);
+      return { target: input.target, point, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  towerClimb: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), floor: z.number().int().min(1).max(8), tile: z.number().int().min(0).max(2) }))
+    .mutation(async ({ ctx, input }) => {
+      const safe = towerSafeTiles(input.floor);
+      const hit = safe.includes(input.tile);
+      const multiplier = hit ? towerMultiplier(input.floor) : 0;
+      const r = await settle(ctx.user.id, "towers", input.stake, multiplier, hit ? `Reached floor ${input.floor} — ${multiplier.toFixed(2)}x` : `Fell at floor ${input.floor}`);
+      return { safeTile: safe[0], hit, floor: input.floor, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  keno80: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), picks: z.array(z.number().int().min(1).max(80)).min(1).max(10) }))
+    .mutation(async ({ ctx, input }) => {
+      if (new Set(input.picks).size !== input.picks.length) fail("Picks must be unique");
+      const drawn = drawKeno80();
+      const { matches, multiplier } = keno80Multiplier(input.picks, drawn);
+      const r = await settle(ctx.user.id, "keno80", input.stake, multiplier, `Picks ${input.picks.join(",")} — ${matches} matched (Keno 80)`);
+      return { picks: input.picks, drawn, matches, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  war: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["player", "dealer", "tie"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = playWar(buildDeck(1));
+      const multiplier = warPayout(input.bet, result.winner);
+      const r = await settle(ctx.user.id, "war", input.stake, multiplier, `You ${cardLabel(result.player)} vs Dealer ${cardLabel(result.dealer)} — ${result.winner}`);
+      return { ...result, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  sevenUpDown: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["up", "down", "seven"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const roll = rollDice();
+      const multiplier = sevenUpDownPayout(input.bet, roll.total);
+      const r = await settle(ctx.user.id, "sevenupdown", input.stake, multiplier, `Rolled ${roll.d1}+${roll.d2}=${roll.total} — bet ${input.bet}`);
+      return { ...roll, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  colorWheel: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["red", "black", "green"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const spin = spinColorWheel();
+      const multiplier = colorWheelPayout(input.bet, spin.color);
+      const r = await settle(ctx.user.id, "colorwheel", input.stake, multiplier, `Landed ${spin.color} — bet ${input.bet}`);
+      return { ...spin, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  numberRush: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), number: z.number().int().min(1).max(10) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = numberRushResult();
+      const multiplier = numberRushPayout(input.number, result);
+      const r = await settle(ctx.user.id, "numberrush", input.stake, multiplier, `Number ${result} — bet ${input.number}`);
+      return { result, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  diceRoll: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["exact", "over35", "under35"]), number: z.number().int().min(1).max(6).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.bet === "exact" && !input.number) fail("Pick a number for an exact bet");
+      const roll = rollSingleDie();
+      const multiplier = input.bet === "exact"
+        ? diceExactPayout(input.number!, roll)
+        : diceRollPayout(input.bet, roll);
+      const r = await settle(ctx.user.id, "diceroll", input.stake, multiplier, `Rolled ${roll} — bet ${input.bet}${input.number ? ` ${input.number}` : ""}`);
+      return { roll, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  fruitSlots: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
+    const spin = spinFruitSlots();
+    const r = await settle(ctx.user.id, "fruitslots", input.stake, spin.multiplier, `Fruit reels ${spin.reels.join(" ")} — ${spin.label}`);
+    return { ...spin, payout: r.payout, balance: r.balance };
+  }),
+
+  hiLoDice: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), bet: z.enum(["low", "mid", "high"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const roll = rollSingleDie();
+      const multiplier = hiLoDicePayout(input.bet, roll);
+      const r = await settle(ctx.user.id, "hilodice", input.stake, multiplier, `Rolled ${roll} — bet ${input.bet}`);
+      return { roll, multiplier, payout: r.payout, balance: r.balance };
+    }),
+
+  cardMatch: protectedProcedure
+    .input(z.object({ stake: z.number().int().min(1).max(10000), guess: z.enum(["red", "black"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = playCardMatch(buildDeck(1), input.guess);
+      const r = await settle(ctx.user.id, "cardmatch", input.stake, result.multiplier, `Drew ${cardLabel(result.card)} (${result.color}) — guessed ${input.guess}`);
+      return { ...result, payout: r.payout, balance: r.balance };
+    }),
+
+  treasure: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
+    const outcome = treasureOutcome();
+    const r = await settle(ctx.user.id, "treasure", input.stake, outcome.prize, `Treasure hunt — ${outcome.label}`);
+    return { ...outcome, multiplier: outcome.prize, payout: r.payout, balance: r.balance };
+  }),
+
+  targetShot: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
+    const shot = targetShot();
+    const r = await settle(ctx.user.id, "targetshot", input.stake, shot.multiplier, `Hit ring ${shot.ring}`);
+    return { ...shot, payout: r.payout, balance: r.balance };
+  }),
+
+  lucky7: protectedProcedure.input(stakeInput).mutation(async ({ ctx, input }) => {
+    const play = playLucky7();
+    const r = await settle(ctx.user.id, "lucky7", input.stake, play.multiplier, `Digits ${play.digits.join("-")} — ${play.label}`);
+    return { ...play, payout: r.payout, balance: r.balance };
+  }),
 });
 
 export { cardLabel };

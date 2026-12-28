@@ -1,7 +1,7 @@
 # Ayan Play — Requirements
 
 ## Product
-A polished, mobile-first virtual-points arcade for an international audience. The complete player-facing interface is English-only. It offers 15 distinct, independently playable game modes with real-world-inspired rules and more tactile, staged gameplay feedback. All balances and payouts are virtual points with no monetary value. The app itself never collects, holds, or pays out real money automatically and there is no cash conversion or redeemable prize. A manual review-request form lets a player record a deposit/withdrawal reference (TrxID) for the owner to check in their own payment app; points move only after owner approval.
+A polished, mobile-first virtual-points arcade for an international audience. The complete player-facing interface is English-only. It offers 32 distinct, independently playable game modes with real-world-inspired rules and more tactile, staged gameplay feedback. The lobby has quick game search, category filters, and a bet-slip/history drawer. All balances and payouts are virtual points with no monetary value. The app itself never collects, holds, or pays out real money automatically and there is no cash conversion or redeemable prize. A manual review-request form lets a player record a deposit/withdrawal reference (TrxID) for the owner to check in their own payment app; points move only after owner approval.
 
 ## Games and direct routes
 - `/games/crash` — Crash: rising multiplier, visible live trajectory, and timed cash-out.

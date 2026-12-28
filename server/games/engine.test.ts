@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  andarBaharPayout, baccaratSettle, baccaratValue, blackjackSettle, buildDeck, crashMultiplierAt, crashPoint,
-  dealerPlay, dicePayout, dragonTigerPayout, drawKeno, handTotal, kenoMultiplier, minesMultiplier,
-  placeMines, playAndarBahar, playBaccarat, playDragonTiger, playTeenPatti, plinkoDrop, plinkoMultiplier,
-  reactionMultiplier, rollDice, roulettePayout, spinRoulette, spinSlots, spinWheel,
-  teenPattiPayout, teenPattiScore, type Card,
+  andarBaharPayout, baccaratSettle, baccaratValue, blackjackSettle, buildDeck, coinFlipPayout, colorWheelPayout, crashMultiplierAt, crashPoint,
+  dealerPlay, diceExactPayout, dicePayout, diceRollPayout, dragonTigerPayout, drawKeno, drawKeno80, flipCoin, handTotal, hiLoDicePayout, keno80Multiplier, kenoMultiplier, limboPayout, limboPoint, minesMultiplier,
+  numberRushPayout, numberRushResult, placeMines, playAndarBahar, playBaccarat, playCardMatch, playDragonTiger, playHiLo, playLucky7, playTeenPatti, playWar, plinkoDrop, plinkoMultiplier,
+  reactionMultiplier, rollDice, rollSicBo, rollSingleDie, roulettePayout, sevenUpDownPayout, sicBoPayout, spinColorWheel, spinFruitSlots, spinRoulette, spinSlots, spinWheel,
+  targetShot, teenPattiPayout, teenPattiScore, towerMultiplier, towerSafeTiles, treasureOutcome, warPayout, type Card,
 } from "./engine";
 
 const C = (rank: string, value: number): Card => ({ rank, suit: "♠", value });
@@ -185,5 +185,187 @@ describe("teen patti", () => {
     const r = playTeenPatti(buildDeck(2));
     expect(r.player).toHaveLength(3);
     expect(r.dealer).toHaveLength(3);
+  });
+});
+
+// ---------------- Expansion pack (17 games) ----------------
+describe("coin flip", () => {
+  it("lands heads/tails and pays 1.95x on correct call", () => {
+    for (let i = 0; i < 100; i++) expect(["heads", "tails"]).toContain(flipCoin());
+    expect(coinFlipPayout("heads", "heads")).toBe(1.95);
+    expect(coinFlipPayout("heads", "tails")).toBe(0);
+  });
+});
+
+describe("hi-lo cards", () => {
+  it("compares next card rank and pays same at 9x", () => {
+    const deck = [C("5", 5), C("9", 9)];
+    const r = playHiLo(deck, "higher");
+    expect(r.outcome).toBe("higher");
+    expect(r.multiplier).toBe(1.95);
+    expect(playHiLo([C("5", 5), C("5", 5)], "same").multiplier).toBe(9);
+    expect(playHiLo([C("5", 5), C("9", 9)], "lower").multiplier).toBe(0);
+  });
+});
+
+describe("sic bo", () => {
+  it("rolls 3 dice 1-6 and settles big/small/triple/total", () => {
+    for (let i = 0; i < 100; i++) {
+      const r = rollSicBo();
+      expect(r.dice).toHaveLength(3);
+      r.dice.forEach((d) => { expect(d).toBeGreaterThanOrEqual(1); expect(d).toBeLessThanOrEqual(6); });
+      expect(r.total).toBe(r.dice.reduce((a, b) => a + b, 0));
+    }
+    expect(sicBoPayout("big", [4, 5, 6], 15)).toBe(2);
+    expect(sicBoPayout("big", [3, 3, 3], 9)).toBe(0);
+    expect(sicBoPayout("small", [1, 2, 3], 6)).toBe(2);
+    expect(sicBoPayout("triple", [4, 4, 4], 12)).toBe(180);
+    expect(sicBoPayout("total:12", [4, 4, 4], 12)).toBe(8);
+    expect(sicBoPayout("triple:4", [4, 4, 4], 12)).toBe(180);
+    expect(sicBoPayout("triple:5", [4, 4, 4], 12)).toBe(0);
+  });
+});
+
+describe("limbo", () => {
+  it("pays target*0.99 when point clears target", () => {
+    for (let i = 0; i < 100; i++) expect(limboPoint()).toBeGreaterThanOrEqual(1);
+    expect(limboPayout(2, 3)).toBeCloseTo(1.98);
+    expect(limboPayout(2, 1.5)).toBe(0);
+    expect(limboPayout(2, 2)).toBeCloseTo(1.98);
+  });
+});
+
+describe("towers", () => {
+  it("has exactly one safe tile per floor and growing multiplier", () => {
+    for (let f = 1; f <= 8; f++) {
+      const safe = towerSafeTiles(f);
+      expect(safe).toHaveLength(1);
+      expect(safe[0]).toBeGreaterThanOrEqual(0);
+      expect(safe[0]).toBeLessThanOrEqual(2);
+    }
+    expect(towerMultiplier(0)).toBe(1);
+    expect(towerMultiplier(1)).toBeGreaterThan(1);
+    expect(towerMultiplier(3)).toBeGreaterThan(towerMultiplier(2));
+    expect(towerMultiplier(8)).toBeGreaterThan(1000);
+  });
+});
+
+describe("keno 80", () => {
+  it("draws 20 unique numbers from 1-80 and counts matches", () => {
+    const d = drawKeno80();
+    expect(d).toHaveLength(20);
+    expect(new Set(d).size).toBe(20);
+    expect(Math.min(...d)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...d)).toBeLessThanOrEqual(80);
+    expect(keno80Multiplier([1, 2, 3], [1, 2, 3, 4, 5]).matches).toBe(3);
+    expect(keno80Multiplier([1, 2, 3], [1, 2, 3, 4, 5]).multiplier).toBe(46);
+    expect(keno80Multiplier([7], [1, 2, 3]).multiplier).toBe(0);
+  });
+});
+
+describe("war", () => {
+  it("higher card wins, tie pays 11x", () => {
+    const r = playWar([C("K", 10), C("5", 5)]);
+    expect(r.winner).toBe("player");
+    expect(warPayout("player", "player")).toBe(2);
+    expect(warPayout("tie", "tie")).toBe(11);
+    expect(warPayout("dealer", "player")).toBe(0);
+    expect(playWar([C("5", 5), C("5", 5)]).winner).toBe("tie");
+  });
+});
+
+describe("seven up down", () => {
+  it("pays up/down 2x and exactly seven 5x", () => {
+    expect(sevenUpDownPayout("up", 9)).toBe(2);
+    expect(sevenUpDownPayout("down", 4)).toBe(2);
+    expect(sevenUpDownPayout("seven", 7)).toBe(5);
+    expect(sevenUpDownPayout("up", 7)).toBe(0);
+    expect(sevenUpDownPayout("seven", 8)).toBe(0);
+  });
+});
+
+describe("color wheel", () => {
+  it("lands on a known color; green pays 14x", () => {
+    for (let i = 0; i < 100; i++) expect(["red", "black", "green"]).toContain(spinColorWheel().color);
+    expect(colorWheelPayout("green", "green")).toBe(14);
+    expect(colorWheelPayout("red", "red")).toBe(2.7);
+    expect(colorWheelPayout("red", "black")).toBe(0);
+  });
+});
+
+describe("number rush", () => {
+  it("rolls 1-10 and exact hit pays 9.5x", () => {
+    for (let i = 0; i < 100; i++) { const n = numberRushResult(); expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThanOrEqual(10); }
+    expect(numberRushPayout(7, 7)).toBe(9.5);
+    expect(numberRushPayout(7, 3)).toBe(0);
+  });
+});
+
+describe("dice roll", () => {
+  it("single die 1-6; exact pays 5.7x, over/under pays 1.9x", () => {
+    for (let i = 0; i < 100; i++) { const r = rollSingleDie(); expect(r).toBeGreaterThanOrEqual(1); expect(r).toBeLessThanOrEqual(6); }
+    expect(diceExactPayout(6, 6)).toBe(5.7);
+    expect(diceExactPayout(6, 5)).toBe(0);
+    expect(diceRollPayout("over35", 5)).toBe(1.9);
+    expect(diceRollPayout("under35", 2)).toBe(1.9);
+    expect(diceRollPayout("over35", 2)).toBe(0);
+  });
+});
+
+describe("fruit slots", () => {
+  it("returns 3 known fruit reels and non-negative multiplier", () => {
+    for (let i = 0; i < 100; i++) {
+      const s = spinFruitSlots();
+      expect(s.reels).toHaveLength(3);
+      expect(s.multiplier).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
+describe("hi-lo dice", () => {
+  it("pays 2.85x for the correct range", () => {
+    expect(hiLoDicePayout("low", 1)).toBe(2.85);
+    expect(hiLoDicePayout("mid", 4)).toBe(2.85);
+    expect(hiLoDicePayout("high", 6)).toBe(2.85);
+    expect(hiLoDicePayout("low", 5)).toBe(0);
+  });
+});
+
+describe("card match", () => {
+  it("matches red/black guess at 1.95x", () => {
+    const red = playCardMatch([{ rank: "A", suit: "♥", value: 11 }], "red");
+    expect(red.color).toBe("red");
+    expect(red.multiplier).toBe(1.95);
+    expect(playCardMatch([{ rank: "K", suit: "♠", value: 10 }], "red").multiplier).toBe(0);
+  });
+});
+
+describe("treasure hunt", () => {
+  it("prize is one of the known tiers", () => {
+    for (let i = 0; i < 200; i++) expect([0, 1.5, 3, 8, 25]).toContain(treasureOutcome().prize);
+  });
+});
+
+describe("target shot", () => {
+  it("ring 0-10 with matching multiplier table", () => {
+    for (let i = 0; i < 200; i++) {
+      const s = targetShot();
+      expect(s.ring).toBeGreaterThanOrEqual(0);
+      expect(s.ring).toBeLessThanOrEqual(10);
+      expect(s.multiplier).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
+describe("lucky 7", () => {
+  it("returns 3 digits 0-9 with consistent sevens/sum", () => {
+    for (let i = 0; i < 200; i++) {
+      const r = playLucky7();
+      expect(r.digits).toHaveLength(3);
+      r.digits.forEach((d) => { expect(d).toBeGreaterThanOrEqual(0); expect(d).toBeLessThanOrEqual(9); });
+      expect(r.sevens).toBe(r.digits.filter((d) => d === 7).length);
+      expect(r.sum).toBe(r.digits.reduce((a, b) => a + b, 0));
+      expect(r.multiplier).toBeGreaterThanOrEqual(0);
+    }
   });
 });

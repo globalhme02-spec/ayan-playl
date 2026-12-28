@@ -439,3 +439,219 @@ export function teenPattiPayout(bet: "player" | "dealer" | "tie", winner: "playe
   if (bet === "tie") return 1;
   return 2;
 }
+
+// ============================================================
+// Expansion pack: 17 additional games (total 32).
+// Every function is pure/server-authoritative; the router settles
+// each round through the same atomic settleRound() path.
+// Multipliers are total-return (stake included) unless noted.
+// ============================================================
+
+// ---------- 16. Coin Flip (heads/tails) ----------
+export function flipCoin(): "heads" | "tails" {
+  return Math.random() < 0.5 ? "heads" : "tails";
+}
+export function coinFlipPayout(bet: "heads" | "tails", result: "heads" | "tails"): number {
+  return bet === result ? 1.95 : 0; // ~2.5% house edge
+}
+
+// ---------- 17. Hi-Lo (next card higher/lower/same) ----------
+export function playHiLo(deck: Card[], guess: "higher" | "lower" | "same") {
+  const current = deck[0];
+  const next = deck[1];
+  const cur = dragonTigerValue(current);
+  const nxt = dragonTigerValue(next);
+  const outcome = nxt > cur ? "higher" : nxt < cur ? "lower" : "same";
+  let multiplier = 0;
+  if (guess === outcome) multiplier = guess === "same" ? 9 : 1.95;
+  return { current, next, currentValue: cur, nextValue: nxt, outcome, multiplier };
+}
+
+// ---------- 18. Sic Bo (3 dice: big/small, exact totals, triples) ----------
+export function rollSicBo() {
+  const dice = [randInt(1, 6), randInt(1, 6), randInt(1, 6)];
+  return { dice, total: dice.reduce((a, b) => a + b, 0) };
+}
+export function sicBoPayout(bet: string, dice: number[], total: number): number {
+  const isTriple = dice[0] === dice[1] && dice[1] === dice[2];
+  if (bet === "big") return !isTriple && total >= 11 && total <= 17 ? 2 : 0;
+  if (bet === "small") return !isTriple && total >= 4 && total <= 10 ? 2 : 0;
+  if (bet === "triple") return isTriple ? 180 : 0;
+  if (bet.startsWith("total:")) {
+    const n = Number(bet.slice(6));
+    return total === n ? 8 : 0;
+  }
+  if (bet.startsWith("triple:")) {
+    const n = Number(bet.slice(7));
+    return isTriple && dice[0] === n ? 180 : 0;
+  }
+  return 0;
+}
+
+// ---------- 19. Limbo (target multiplier vs drawn point) ----------
+export function limboPoint(): number {
+  // Same bustabit-style distribution as Crash point, floored at 1.00x.
+  return crashPoint();
+}
+export function limboPayout(target: number, point: number): number {
+  return point >= target ? target * 0.99 : 0;
+}
+
+// ---------- 20. Towers (climb floors, cash out anytime) ----------
+const TOWER_FLOORS = 8;
+export function towerSafeTiles(floor: number, tiles = 3): number[] {
+  return shuffle(Array.from({ length: tiles }, (_, i) => i)).slice(0, 1);
+}
+export function towerMultiplier(floor: number, tiles = 3): number {
+  if (floor <= 0) return 1;
+  const fair = Math.pow(tiles, floor); // 1-in-tiles each floor
+  return Math.max(1, Math.floor(fair * 0.97 * 100) / 100);
+}
+export const TOWER_MAX_FLOOR = TOWER_FLOORS;
+export const TOWER_TILES = 3;
+
+// ---------- 21. Keno 80 (pick 1–10 from 1–80, draw 20) ----------
+const KENO80_PAY: Record<number, Record<number, number>> = {
+  1: { 1: 3 },
+  2: { 2: 12, 1: 1.5 },
+  3: { 3: 46, 2: 4, 1: 1 },
+  4: { 4: 140, 3: 12, 2: 2, 1: 1 },
+  5: { 5: 400, 4: 40, 3: 6, 2: 1.5, 1: 1 },
+  6: { 6: 1600, 5: 120, 4: 10, 3: 2, 1: 1 },
+  7: { 7: 7000, 6: 400, 5: 30, 4: 5, 3: 1.5, 1: 1 },
+  8: { 8: 30000, 7: 1500, 6: 100, 5: 12, 4: 2, 3: 1 },
+  9: { 9: 100000, 8: 5000, 7: 500, 6: 30, 5: 4, 3: 1 },
+  10: { 10: 100000, 9: 10000, 8: 1000, 7: 100, 6: 10, 5: 2, 3: 1 },
+};
+export function drawKeno80(): number[] {
+  return shuffle(Array.from({ length: 80 }, (_, i) => i + 1)).slice(0, 20).sort((a, b) => a - b);
+}
+export function keno80Multiplier(picks: number[], drawn: number[]): { matches: number; multiplier: number } {
+  const matches = picks.filter((p) => drawn.includes(p)).length;
+  return { matches, multiplier: KENO80_PAY[picks.length]?.[matches] ?? 0 };
+}
+
+// ---------- 22. Baccarat squeeze variant is covered by #8; instead: War (card war) ----------
+export function playWar(deck: Card[]) {
+  const player = deck[0];
+  const dealer = deck[1];
+  const pv = dragonTigerValue(player);
+  const dv = dragonTigerValue(dealer);
+  const winner: "player" | "dealer" | "tie" = pv === dv ? "tie" : pv > dv ? "player" : "dealer";
+  return { player, dealer, playerValue: pv, dealerValue: dv, winner };
+}
+export function warPayout(bet: "player" | "dealer" | "tie", winner: "player" | "dealer" | "tie"): number {
+  if (bet !== winner) return 0;
+  return bet === "tie" ? 11 : 2; // tie pays 10:1
+}
+
+// ---------- 23. Seven Up Down (2 dice: 7 up / 7 down / exactly 7) ----------
+export function sevenUpDownPayout(bet: "up" | "down" | "seven", total: number): number {
+  if (bet === "seven") return total === 7 ? 5 : 0;
+  if (bet === "up") return total > 7 ? 2 : 0;
+  return total < 7 ? 2 : 0;
+}
+
+// ---------- 24. Color Wheel (red/black/green segments) ----------
+export const COLOR_WHEEL = ["red", "black", "green", "red", "black", "red", "black", "red", "green", "black", "red", "black", "red", "black", "green"] as const;
+export function spinColorWheel(): { index: number; color: string } {
+  const index = randInt(0, COLOR_WHEEL.length - 1);
+  return { index, color: COLOR_WHEEL[index] };
+}
+export function colorWheelPayout(bet: "red" | "black" | "green", result: string): number {
+  if (bet !== result) return 0;
+  return bet === "green" ? 14 : 2.7; // 5 green / 15 segments
+}
+
+// ---------- 25. Number Rush (1–10 number guess) ----------
+export function numberRushResult(): number {
+  return randInt(1, 10);
+}
+export function numberRushPayout(bet: number, result: number): number {
+  return bet === result ? 9.5 : 0;
+}
+
+// ---------- 26. Dice Roll (single die: exact / over-under) ----------
+export function rollSingleDie(): number {
+  return randInt(1, 6);
+}
+export function diceRollPayout(bet: string, roll: number): number {
+  if (bet === "exact") return 0; // handled with number param below
+  if (bet === "over35") return roll >= 4 ? 1.9 : 0;
+  if (bet === "under35") return roll <= 3 ? 1.9 : 0;
+  return 0;
+}
+export function diceExactPayout(number: number, roll: number): number {
+  return number === roll ? 5.7 : 0;
+}
+
+// ---------- 27. Fruit Slots (3 reels, weighted fruit) ----------
+export const FRUIT_SYMBOLS = ["🍋", "🍊", "🍇", "🍓", "🍒", "🍉"] as const;
+const FRUIT_WEIGHTS = [30, 26, 20, 12, 8, 4];
+const FRUIT_PAY3: Record<string, number> = { "🍋": 4, "🍊": 6, "🍇": 10, "🍓": 18, "🍒": 40, "🍉": 120 };
+export function spinFruitSlots() {
+  const pool = FRUIT_SYMBOLS.flatMap((s, i) => Array(FRUIT_WEIGHTS[i]).fill(s));
+  const reels = [0, 1, 2].map(() => pool[Math.floor(Math.random() * pool.length)]);
+  let multiplier = 0;
+  let label = "No win";
+  if (reels[0] === reels[1] && reels[1] === reels[2]) {
+    multiplier = FRUIT_PAY3[reels[0]];
+    label = `Three ${reels[0]} — ${multiplier}x!`;
+  } else if (reels[0] === reels[1] || reels[1] === reels[2] || reels[0] === reels[2]) {
+    multiplier = 1.4;
+    label = "Pair — 1.4x";
+  }
+  return { reels: [...reels], multiplier, label };
+}
+
+// ---------- 28. Hi-Lo Dice (single die target call) ----------
+// Distinct from #26: bet on roll range 1-2 / 3-4 / 5-6.
+export function hiLoDicePayout(bet: "low" | "mid" | "high", roll: number): number {
+  if (bet !== (roll <= 2 ? "low" : roll <= 4 ? "mid" : "high")) return 0;
+  return 2.85;
+}
+
+// ---------- 29. Card Match (red/black guess on drawn card) ----------
+export function playCardMatch(deck: Card[], guess: "red" | "black") {
+  const card = deck[0];
+  const color: "red" | "black" = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
+  return { card, color, multiplier: guess === color ? 1.95 : 0 };
+}
+
+// ---------- 30. Treasure Hunt (5 chests: gold/silver/bomb) ----------
+export function treasureOutcome(): { prize: number; label: string } {
+  const r = Math.random();
+  if (r < 0.30) return { prize: 0, label: "Bomb — empty chest" };
+  if (r < 0.60) return { prize: 1.5, label: "Silver coins" };
+  if (r < 0.85) return { prize: 3, label: "Gold coins" };
+  if (r < 0.97) return { prize: 8, label: "Gem chest" };
+  return { prize: 25, label: "Treasure crown" };
+}
+
+// ---------- 31. Target Shot (archery rings 0–10) ----------
+export function targetShot(): { ring: number; multiplier: number } {
+  // Weighted toward outer rings; bullseye is rare.
+  const ring = weightedPick([
+    { value: 0, weight: 18 }, { value: 1, weight: 20 }, { value: 2, weight: 18 },
+    { value: 3, weight: 14 }, { value: 4, weight: 11 }, { value: 5, weight: 8 },
+    { value: 6, weight: 5 }, { value: 7, weight: 3 }, { value: 8, weight: 1.5 },
+    { value: 9, weight: 1 }, { value: 10, weight: 0.5 },
+  ]);
+  const table: Record<number, number> = { 0: 0, 1: 0.4, 2: 0.6, 3: 0.9, 4: 1.3, 5: 1.9, 6: 2.8, 7: 4.5, 8: 8, 9: 15, 10: 40 };
+  return { ring, multiplier: table[ring] ?? 0 };
+}
+
+// ---------- 32. Lucky 7 (3-reel digit chase) ----------
+export function playLucky7() {
+  const digits = [randInt(0, 9), randInt(0, 9), randInt(0, 9)];
+  const sevens = digits.filter((d) => d === 7).length;
+  const sum = digits.reduce((a, b) => a + b, 0);
+  let multiplier = 0;
+  let label = "No win";
+  if (sevens === 3) { multiplier = 100; label = "777 — jackpot!"; }
+  else if (sevens === 2) { multiplier = 12; label = "Two 7s"; }
+  else if (sevens === 1) { multiplier = 2; label = "One 7"; }
+  else if (digits[0] === digits[1] && digits[1] === digits[2]) { multiplier = 8; label = "Triple digits"; }
+  else if (sum === 7) { multiplier = 3; label = "Sum is 7"; }
+  return { digits, sevens, sum, multiplier, label };
+}
