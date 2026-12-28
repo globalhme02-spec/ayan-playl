@@ -1,0 +1,21 @@
+# Ayan Play — Render Blueprint (Docker web service)
+# Vercel is not suitable for this app: it needs a long-running Node server + MySQL.
+# Render runs the Dockerfile. MySQL must come from an external MySQL-compatible
+# service (e.g. TiDB Cloud free tier) — paste its URL into DATABASE_URL below
+# when Render prompts you, or set it later in Dashboard > Environment.
+services:
+  - type: web
+    name: ayan-play
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: OWNER_OPEN_ID
+        sync: false
+      - key: MANUS_JWT_SECRET
+        generateValue: true
