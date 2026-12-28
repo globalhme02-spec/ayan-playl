@@ -17,5 +17,7 @@ services:
         sync: false
       - key: OWNER_OPEN_ID
         sync: false
+      - key: ADMIN_USERNAME
+        sync: false
       - key: MANUS_JWT_SECRET
         generateValue: true

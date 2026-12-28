@@ -5,7 +5,6 @@ import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
-import { loginError, startLogin } from "./const";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -17,9 +16,9 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
   const isUnauthorized = error.message === UNAUTHED_ERR_MSG;
 
   if (!isUnauthorized) return;
-  if (loginError()) return;
-
-  startLogin();
+  // Standalone accounts: do not bounce to an external OAuth page.
+  // The page itself shows the sign-in / create-account dialog when signed out.
+  void window.location.pathname;
 };
 
 queryClient.getQueryCache().subscribe(event => {

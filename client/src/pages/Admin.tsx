@@ -4,7 +4,7 @@ import { ArrowLeft, Check, Landmark, LockKeyhole, Save, RotateCcw, Settings2, X 
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { startLogin } from "@/const";
+import { AuthDialog } from "../components/AuthDialog";
 import { DEFAULT_PUBLIC_GAME_SETTINGS, type PublicGameSettings } from "../games/settings";
 
 type FieldKey = keyof PublicGameSettings;
@@ -238,6 +238,7 @@ export default function AdminPage() {
   const isAdmin = meQ.data?.role === "admin";
   const settingsQ = trpc.admin.settings.read.useQuery(undefined, { enabled: isAdmin, refetchOnWindowFocus: false });
   const [settings, setSettings] = useState<PublicGameSettings>(DEFAULT_PUBLIC_GAME_SETTINGS);
+  const [showAuth, setShowAuth] = useState(false);
 
   useEffect(() => {
     if (settingsQ.data) setSettings(settingsQ.data.settings);
@@ -285,11 +286,12 @@ export default function AdminPage() {
   }
   if (!meQ.data) {
     return <PageShell onBack={() => setLocation("/")}>
+      <AuthDialog open={showAuth} onClose={() => setShowAuth(false)} />
       <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/5 p-7 text-center">
         <LockKeyhole className="mx-auto h-9 w-9 text-amber-300" />
         <h2 className="mt-3 text-xl font-black">Owner sign-in required</h2>
         <p className="mt-2 text-sm text-slate-400">Sign in with the account configured as the site owner to access these controls.</p>
-        <Button onClick={() => startLogin()} className="mt-5 rounded-xl bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">Sign in</Button>
+        <Button onClick={() => setShowAuth(true)} className="mt-5 rounded-xl bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">Sign in</Button>
       </div>
     </PageShell>;
   }

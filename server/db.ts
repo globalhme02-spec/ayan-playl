@@ -194,6 +194,42 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+export async function getUserByUsername(username: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  const result = await db.select().from(users).where(eq(users.username, username)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+// Standalone account creation: insert only, so a duplicate username fails
+// with ER_DUP_ENTRY instead of overwriting an existing account.
+export async function createStandaloneUser(user: {
+  openId: string;
+  username: string;
+  passwordHash: string;
+  name: string;
+  role?: "user" | "admin";
+}): Promise<{ inserted: boolean }> {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  try {
+    await db.insert(users).values({
+      openId: user.openId,
+      username: user.username,
+      passwordHash: user.passwordHash,
+      name: user.name,
+      loginMethod: "username",
+      role: user.role ?? "user",
+      lastSignedIn: new Date(),
+    });
+    return { inserted: true };
+  } catch (error) {
+    if (isDuplicateEntryError(error)) return { inserted: false };
+    console.error(`[Database] Failed to create standalone user (${safeDbErrorCode(error)})`);
+    throw error;
+  }
+}
+
 // Conditional role update: called only when teamRole changes or 401 clears it,
 // so unchanged refreshes never write DB or invalidate other instances' TTL.
 // The existing unique openId bounds this update to at most one row.

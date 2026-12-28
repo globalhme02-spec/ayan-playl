@@ -15,6 +15,10 @@ export const users = mysqlTable("users", {
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
+  /** Standalone account login (works on any host, e.g. Render). Unique when set. */
+  username: varchar("username", { length: 32 }).unique(),
+  /** scrypt password hash "salt:hash" — never the plain password. */
+  passwordHash: varchar("passwordHash", { length: 255 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   /** Current Manus team role, separate from this site's role. */
   teamRole: varchar("teamRole", { length: 64 }),

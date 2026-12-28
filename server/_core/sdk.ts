@@ -683,6 +683,8 @@ function buildCronUser(
     openId: userInfo.openId,
     name: userInfo.name || "Manus Scheduled Task",
     email: null,
+    username: null,
+    passwordHash: null,
     loginMethod: null,
     teamRole: null,
     role: "user",

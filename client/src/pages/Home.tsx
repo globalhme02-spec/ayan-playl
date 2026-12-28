@@ -1,6 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { startLogin } from "@/const";
+import { AuthDialog } from "../components/AuthDialog";
 import { ArrowLeft, Coins, Gift, History, LogIn, Receipt, Search, Settings2, Trophy, X } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
@@ -65,6 +65,7 @@ export default function Home() {
   const [location, setLocation] = useLocation();
   const active = GAMES.find((g) => location === `/games/${g.id}`)?.id ?? null;
   const [showHistory, setShowHistory] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
   const utils = trpc.useUtils();
 
   const meQ = trpc.auth.me.useQuery(undefined, { refetchOnWindowFocus: false });
@@ -119,7 +120,7 @@ export default function Home() {
                 {meQ.data.role === "admin" && <Button size="icon" variant="ghost" onClick={() => setLocation("/admin")} aria-label="Owner admin panel" title="Owner admin panel" className="text-amber-200 hover:bg-amber-400/10"><Settings2 className="h-5 w-5" /></Button>}
               </>
             ) : (
-              <Button onClick={() => startLogin()} className="rounded-full bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">
+              <Button onClick={() => setShowAuth(true)} className="rounded-full bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">
                 <LogIn className="mr-1 h-4 w-4" /> Sign in
               </Button>
             )}
@@ -135,12 +136,12 @@ export default function Home() {
                 <p className="mx-auto mt-2 max-w-md text-sm text-slate-300">
                   Play 32 distinct games with real-rule-inspired gameplay using virtual points only. Sign in to receive <b className="text-amber-300">{rules.startingBalance.toLocaleString()} free points</b> — no deposits, no real money, just for fun.
                 </p>
-                <Button onClick={() => startLogin()} className="mt-4 h-13 rounded-2xl bg-amber-400 px-8 py-3 text-base font-black text-slate-950 hover:bg-amber-300">
-                  <LogIn className="mr-2 h-5 w-5" /> Sign in for {rules.startingBalance.toLocaleString()} points
+                <Button onClick={() => setShowAuth(true)} className="mt-4 h-13 rounded-2xl bg-amber-400 px-8 py-3 text-base font-black text-slate-950 hover:bg-amber-300">
+                  <LogIn className="mr-2 h-5 w-5" /> Create account &amp; play
                 </Button>
-                <p className="mt-3 text-xs text-slate-400">If sign-in does not work here, open this page in a new browser tab.</p>
+                <p className="mt-3 text-xs text-slate-400">Pick any username and password — your free points are added automatically.</p>
               </div>
-              <LobbyGrid onPick={() => startLogin()} loggedIn={false} settings={rules} />
+              <LobbyGrid onPick={() => setShowAuth(true)} loggedIn={false} settings={rules} />
             </div>
           ) : active ? (
             <div className="space-y-3">
@@ -252,6 +253,7 @@ export default function Home() {
           Ayan Play uses virtual points only. Deposit/withdraw forms submit a manual review request — the app
           itself never collects or pays out real money, and points have no cash value or redemption. 18+ entertainment only.
         </footer>
+        <AuthDialog open={showAuth} onClose={() => setShowAuth(false)} />
       </div>
     </PublicSettingsProvider>
   );

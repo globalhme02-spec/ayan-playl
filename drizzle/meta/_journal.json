@@ -29,6 +29,13 @@
       "when": 1798380192791,
       "tag": "0003_manual_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798380292791,
+      "tag": "0004_standalone_accounts",
+      "breakpoints": true
     }
   ]
 }
