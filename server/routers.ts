@@ -43,7 +43,8 @@ export const appRouter = router({
   payments: paymentsRouter,
   admin: adminRouter,
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    // Never return passwordHash (or the raw DB row) to the browser.
+    me: publicProcedure.query(opts => (opts.ctx.user ? publicUser(opts.ctx.user) : null)),
     register: publicProcedure
       .input(credentialsInput)
       .mutation(async ({ ctx, input }) => {
