@@ -9,6 +9,7 @@ export type PublicGameSettings = {
   fishingSessionSeconds: number;
   animationSpeed: number;
   profitFactor: number;
+  maxPayoutMultiplier: number;
 };
 
 export const DEFAULT_PUBLIC_GAME_SETTINGS: PublicGameSettings = {
@@ -20,6 +21,7 @@ export const DEFAULT_PUBLIC_GAME_SETTINGS: PublicGameSettings = {
   fishingSessionSeconds: 30,
   animationSpeed: 1,
   profitFactor: 1,
+  maxPayoutMultiplier: 50,
 };
 
 const PublicSettingsContext = createContext<PublicGameSettings>(DEFAULT_PUBLIC_GAME_SETTINGS);

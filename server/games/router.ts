@@ -36,9 +36,9 @@ async function settle(userId: number, game: string, stake: number, multiplier: n
 }
 
 // In-memory live sessions for Crash and Fishing (single-instance demo server).
-type CrashSession = { userId: number; stake: number; point: number; startAt: number; expires: number; profitFactor: number };
+type CrashSession = { userId: number; stake: number; point: number; startAt: number; expires: number; profitFactor: number; maxPayoutMultiplier: number };
 const crashSessions = new Map<string, CrashSession>();
-type FishSession = { userId: number; stake: number; totalPayout: number; expires: number; shots: number; hits: number; profitFactor: number };
+type FishSession = { userId: number; stake: number; totalPayout: number; expires: number; shots: number; hits: number; profitFactor: number; maxPayoutMultiplier: number };
 const fishSessions = new Map<number, FishSession>();
 type ReactionSession = { challengeId: string; userId: number; stake: number; readyAt: number; expires: number; settings: ArcadeSettings };
 const reactionSessions = new Map<number, ReactionSession>();
@@ -194,7 +194,7 @@ export const gamesRouter = router({
     catch (e) { fail(e instanceof Error ? e.message : "Could not place stake"); }
     const id = `${ctx.user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const startAt = Date.now();
-    crashSessions.set(id, { userId: ctx.user.id, stake: input.stake, point: crashPoint(), startAt, expires: startAt + 120_000, profitFactor: settings.profitFactor });
+    crashSessions.set(id, { userId: ctx.user.id, stake: input.stake, point: crashPoint(), startAt, expires: startAt + 120_000, profitFactor: settings.profitFactor, maxPayoutMultiplier: settings.maxPayoutMultiplier });
     return { roundId: id, stake: input.stake };
   }),
 
@@ -210,7 +210,7 @@ export const gamesRouter = router({
         const w = await ensureWallet(ctx.user.id);
         return { cashedOut: false, crashPoint: s.point, payout: 0, balance: w.balance };
       }
-      const payout = scaleGrossPayout(s.stake, Math.floor(s.stake * at), s.profitFactor);
+      const payout = scaleGrossPayout(s.stake, Math.floor(s.stake * at), s.profitFactor, s.maxPayoutMultiplier);
       const balance = await creditPayout(ctx.user.id, payout);
       await recordRound(ctx.user.id, "crash", s.stake, payout, `Cashed out at ${at.toFixed(2)}x (crash was ${s.point.toFixed(2)}x)`);
       return { cashedOut: true, crashPoint: s.point, multiplier: at, payout, balance };
@@ -232,7 +232,7 @@ export const gamesRouter = router({
     const settings = await getArcadeSettings();
     try { await debitStake(ctx.user.id, input.stake, settings); }
     catch (e) { fail(e instanceof Error ? e.message : "Could not place stake"); }
-    fishSessions.set(ctx.user.id, { userId: ctx.user.id, stake: input.stake, totalPayout: 0, expires: Date.now() + settings.fishingSessionSeconds * 1000, shots: 0, hits: 0, profitFactor: settings.profitFactor });
+    fishSessions.set(ctx.user.id, { userId: ctx.user.id, stake: input.stake, totalPayout: 0, expires: Date.now() + settings.fishingSessionSeconds * 1000, shots: 0, hits: 0, profitFactor: settings.profitFactor, maxPayoutMultiplier: settings.maxPayoutMultiplier });
     return { stake: input.stake, seconds: settings.fishingSessionSeconds };
   }),
 
@@ -243,7 +243,7 @@ export const gamesRouter = router({
     const c = catchFish();
     // Fish value scaled by stake/100 so a 100-point session pays face value.
     const basePayout = c.hit ? Math.max(1, Math.round((c.fish.value * s.stake) / 100)) : 0;
-    const payout = scaleDirectPrize(basePayout, s.profitFactor);
+    const payout = scaleDirectPrize(basePayout, s.profitFactor, s.stake * s.maxPayoutMultiplier);
     if (c.hit) { s.hits++; s.totalPayout += payout; await creditPayout(ctx.user.id, payout); }
     const w = await ensureWallet(ctx.user.id);
     return { hit: c.hit, fish: c.fish, payout, balance: w.balance, totalPayout: s.totalPayout, shotsLeftMs: s.expires - Date.now() };

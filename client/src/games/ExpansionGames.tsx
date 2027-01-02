@@ -211,7 +211,7 @@ export function TowersGame({ balance, onBalance }: Props) {
         Target floor (1–8)
         <input type="number" min="1" max="8" step="1" value={floor} onChange={(e) => setFloor(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
           className="h-11 rounded-xl border border-white/15 bg-slate-950 px-3 text-sm font-semibold tabular-nums text-white outline-none focus:border-amber-300" />
-        <span className="font-normal text-slate-500">Floor multipliers: 1× ≈2.91x · 2× ≈8.47x · 3× ≈24.6x · 8× ≈6,400x</span>
+        <span className="font-normal text-slate-500">Floor multipliers: 1× ≈2.91x · 2× ≈8.47x · 3× ≈24.6x · 8× capped at 50x</span>
       </label>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={busy} />
       <Button onClick={play} disabled={busy} className="h-14 w-full rounded-2xl bg-indigo-500 text-lg font-black text-white hover:bg-indigo-400 disabled:opacity-60">🏰 Climb Tower</Button>

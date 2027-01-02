@@ -3,6 +3,8 @@ import { z } from "zod";
 import { arcadeSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 
+export const SAFE_MAX_PAYOUT_MULTIPLIER = 50;
+
 export const arcadeSettingsSchema = z.object({
   startingBalance: z.number().int().min(100).max(100_000),
   minStake: z.number().int().min(1).max(1_000),
@@ -12,6 +14,8 @@ export const arcadeSettingsSchema = z.object({
   fishingSessionSeconds: z.number().int().min(15).max(90),
   animationSpeed: z.number().min(0.5).max(1.5),
   profitFactor: z.number().min(0.5).max(1.5),
+  // Stored inside the existing JSON settings row; old rows safely default to 50x.
+  maxPayoutMultiplier: z.number().min(2).max(SAFE_MAX_PAYOUT_MULTIPLIER).default(SAFE_MAX_PAYOUT_MULTIPLIER),
 }).strict().superRefine((value, ctx) => {
   if (value.maxStake < value.minStake) {
     ctx.addIssue({ code: "custom", path: ["maxStake"], message: "Maximum stake must be at least the minimum stake." });
@@ -29,6 +33,7 @@ export const DEFAULT_ARCADE_SETTINGS: ArcadeSettings = {
   fishingSessionSeconds: 30,
   animationSpeed: 1,
   profitFactor: 1,
+  maxPayoutMultiplier: SAFE_MAX_PAYOUT_MULTIPLIER,
 };
 
 export async function getArcadeSettings(): Promise<ArcadeSettings> {
@@ -74,15 +79,16 @@ export async function saveArcadeSettings(input: unknown, updatedBy: number) {
   return getArcadeSettingsForAdmin();
 }
 
-/** Scale positive profit only; losses, stake refunds, and pushes remain unchanged. */
-export function scaleGrossPayout(stake: number, grossPayout: number, factor: number): number {
+/** Scale positive profit only and enforce a safe, configurable total-return cap. */
+export function scaleGrossPayout(stake: number, grossPayout: number, factor: number, maxMultiplier = SAFE_MAX_PAYOUT_MULTIPLIER): number {
   const safePayout = Math.max(0, Math.floor(grossPayout));
-  if (safePayout <= stake) return safePayout;
-  return stake + Math.round((safePayout - stake) * factor);
+  const capped = Math.min(safePayout, Math.floor(Math.max(1, stake) * maxMultiplier));
+  if (capped <= stake) return capped;
+  return Math.min(Math.floor(stake * maxMultiplier), stake + Math.round((capped - stake) * factor));
 }
 
 /** Fishing prizes are point awards rather than a return-of-stake multiplier. */
-export function scaleDirectPrize(amount: number, factor: number): number {
+export function scaleDirectPrize(amount: number, factor: number, maxAmount = 5_000): number {
   if (amount <= 0) return 0;
-  return Math.max(1, Math.round(amount * factor));
+  return Math.min(maxAmount, Math.max(1, Math.round(amount * factor)));
 }

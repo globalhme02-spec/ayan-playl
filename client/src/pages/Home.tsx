@@ -1,7 +1,7 @@
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { AuthDialog } from "../components/AuthDialog";
-import { ArrowLeft, Coins, Gift, History, LogIn, Receipt, Search, Settings2, Trophy, X } from "lucide-react";
+import { ArrowLeft, Coins, Gift, History, LogIn, Receipt, Search, Settings2, Trophy, X, Landmark, Volume2, VolumeX } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { AndarBaharGame, DragonTigerGame, MinesGame, PlinkoGame, TeenPattiGame }
 import { CardMatchGame, ColorWheelGame, CoinFlipGame, DiceRollGame, FruitSlotsGame, HiLoDiceGame, HiLoGame, Keno80Game, LimboGame, Lucky7Game, NumberRushGame, SevenUpDownGame, SicBoGame, TargetShotGame, TowersGame, TreasureGame, WarGame } from "../games/ExpansionGames";
 import { DEFAULT_PUBLIC_GAME_SETTINGS, PublicSettingsProvider, type PublicGameSettings } from "../games/settings";
 import { PaymentsPanel } from "../components/PaymentsPanel";
+import { isSoundMuted, setSoundMuted } from "../lib/sound";
 
 type GameId = "crash" | "slots" | "fishing" | "wheel" | "reaction" | "roulette" | "blackjack" | "baccarat" | "dice" | "keno" | "mines" | "plinko" | "dragontiger" | "andarbahar" | "teenpatti" | "coinflip" | "hilo" | "sicbo" | "limbo" | "towers" | "keno80" | "war" | "sevenupdown" | "colorwheel" | "numberrush" | "diceroll" | "fruitslots" | "hilodice" | "cardmatch" | "treasure" | "targetshot" | "lucky7";
 
@@ -32,39 +33,41 @@ const GAMES: { id: GameId; name: string; icon: string; tag: string; desc: string
   { id: "fishing", name: "Fishing", icon: "🎣", tag: "30s", desc: "Tap swimming fish to earn points.", grad: "from-cyan-500/30 to-sky-500/10" },
   { id: "wheel", name: "Spin Wheel", icon: "🎡", tag: "25x", desc: "Spin a 12-segment multiplier wheel.", grad: "from-pink-500/30 to-fuchsia-500/10" },
   { id: "reaction", name: "Reaction Arcade", icon: "⚡", tag: "5x", desc: "How fast can you react?", grad: "from-emerald-500/30 to-lime-500/10" },
-  { id: "roulette", name: "European Roulette", icon: "🎡", tag: "35:1", desc: "Single-zero 0–36 · red, black, and number bets.", grad: "from-emerald-600/30 to-teal-500/10" },
-  { id: "blackjack", name: "Blackjack 21", icon: "🃏", tag: "3:2", desc: "Hit or Stand · play against the dealer.", grad: "from-slate-500/30 to-slate-700/10" },
-  { id: "baccarat", name: "Baccarat Punto Banco", icon: "🎴", tag: "8:1", desc: "Player, Banker, or Tie · third-card rules.", grad: "from-violet-500/30 to-purple-500/10" },
-  { id: "dice", name: "Under / Over 7", icon: "🎲", tag: "4:1", desc: "Two dice · a total of 7 pushes Under/Over bets.", grad: "from-blue-500/30 to-indigo-500/10" },
+  { id: "roulette", name: "European Roulette", icon: "🟢", tag: "35x", desc: "Single-zero 0–36 · red, black, and number bets.", grad: "from-emerald-600/30 to-teal-500/10" },
+  { id: "blackjack", name: "Blackjack 21", icon: "♠️", tag: "2.5x", desc: "Hit or Stand · play against the dealer.", grad: "from-slate-500/30 to-slate-700/10" },
+  { id: "baccarat", name: "Baccarat Punto Banco", icon: "♦️", tag: "9x", desc: "Player, Banker, or Tie · third-card rules.", grad: "from-violet-500/30 to-purple-500/10" },
+  { id: "dice", name: "Under / Over 7", icon: "⚄", tag: "5x", desc: "Two dice · a total of 7 pushes Under/Over bets.", grad: "from-blue-500/30 to-indigo-500/10" },
   { id: "keno", name: "Keno 40", icon: "🔢", tag: "600x", desc: "Choose 1–5 numbers from 1–40.", grad: "from-teal-500/30 to-emerald-500/10" },
   { id: "mines", name: "Mines", icon: "💣", tag: "CASH OUT", desc: "Reveal safe tiles, dodge the mines, cash out anytime.", grad: "from-red-500/30 to-orange-500/10" },
-  { id: "plinko", name: "Plinko", icon: "🎱", tag: "16x", desc: "Drop the ball through the pegs into a prize bin.", grad: "from-indigo-500/30 to-violet-500/10" },
-  { id: "dragontiger", name: "Dragon Tiger", icon: "🐉", tag: "8:1", desc: "One card each — higher card wins, ties pay 8:1.", grad: "from-rose-500/30 to-amber-500/10" },
-  { id: "andarbahar", name: "Andar Bahar", icon: "🃏", tag: "0.9:1", desc: "First card matching the joker rank wins its side.", grad: "from-sky-500/30 to-cyan-500/10" },
-  { id: "teenpatti", name: "Teen Patti", icon: "🃏", tag: "TRIO", desc: "Three-card hands — Trio to High Card ranking.", grad: "from-amber-500/30 to-red-500/10" },
-  { id: "coinflip", name: "Coin Flip", icon: "🪙", tag: "1.95x", desc: "Heads or tails — call the landing side.", grad: "from-yellow-500/30 to-amber-500/10" },
-  { id: "hilo", name: "Hi-Lo Cards", icon: "🃏", tag: "9x", desc: "Next card higher, lower, or same rank? Same pays 9x.", grad: "from-violet-500/30 to-purple-500/10" },
-  { id: "sicbo", name: "Sic Bo", icon: "🎲", tag: "180x", desc: "Three dice — Big, Small, exact totals, triples.", grad: "from-rose-500/30 to-red-500/10" },
+  { id: "plinko", name: "Plinko", icon: "🔻", tag: "16x", desc: "Drop the ball through the pegs into a prize bin.", grad: "from-indigo-500/30 to-violet-500/10" },
+  { id: "dragontiger", name: "Dragon Tiger", icon: "🐲", tag: "8x", desc: "One card each — higher card wins, ties pay 8:1.", grad: "from-rose-500/30 to-amber-500/10" },
+  { id: "andarbahar", name: "Andar Bahar", icon: "🧿", tag: "1.9x", desc: "First card matching the joker rank wins its side.", grad: "from-sky-500/30 to-cyan-500/10" },
+  { id: "teenpatti", name: "Teen Patti", icon: "👑", tag: "2x", desc: "Three-card hands — Trio to High Card ranking.", grad: "from-amber-500/30 to-red-500/10" },
+  { id: "coinflip", name: "Coin Flip", icon: "🌗", tag: "1.95x", desc: "Heads or tails — call the landing side.", grad: "from-yellow-500/30 to-amber-500/10" },
+  { id: "hilo", name: "Hi-Lo Cards", icon: "↕️", tag: "9x", desc: "Next card higher, lower, or same rank? Same pays 9x.", grad: "from-violet-500/30 to-purple-500/10" },
+  { id: "sicbo", name: "Sic Bo", icon: "🎯", tag: "180x", desc: "Three dice — Big, Small, exact totals, triples.", grad: "from-rose-500/30 to-red-500/10" },
   { id: "limbo", name: "Limbo", icon: "🎯", tag: "100x", desc: "Pick a target multiplier and beat the drawn point.", grad: "from-cyan-500/30 to-sky-500/10" },
-  { id: "towers", name: "Towers", icon: "🏰", tag: "6,400x", desc: "One safe tile per floor — climb up to 8 floors.", grad: "from-indigo-500/30 to-blue-500/10" },
-  { id: "keno80", name: "Keno 80", icon: "🎱", tag: "100,000x", desc: "Pick 1–10 numbers from 1–80 · 20 drawn.", grad: "from-emerald-500/30 to-green-500/10" },
+  { id: "towers", name: "Towers", icon: "🧱", tag: "50x", desc: "One safe tile per floor — climb up to 8 floors.", grad: "from-indigo-500/30 to-blue-500/10" },
+  { id: "keno80", name: "Keno 80", icon: "🔮", tag: "50x", desc: "Pick 1–10 numbers from 1–80 · 20 drawn.", grad: "from-emerald-500/30 to-green-500/10" },
   { id: "war", name: "War", icon: "⚔️", tag: "11x", desc: "One card each — higher card wins, tie pays 11x.", grad: "from-red-500/30 to-rose-500/10" },
-  { id: "sevenupdown", name: "Seven Up Down", icon: "🎲", tag: "5x", desc: "Two dice — under 7, over 7, or exactly 7.", grad: "from-orange-500/30 to-amber-500/10" },
-  { id: "colorwheel", name: "Color Wheel", icon: "🎡", tag: "14x", desc: "15 segments — red, black, or lucky green.", grad: "from-slate-500/30 to-zinc-500/10" },
-  { id: "numberrush", name: "Number Rush", icon: "🔢", tag: "9.5x", desc: "Pick 1–10 — exact hit pays 9.5x.", grad: "from-fuchsia-500/30 to-pink-500/10" },
-  { id: "diceroll", name: "Dice Roll", icon: "🎲", tag: "5.7x", desc: "Single die — exact number or over/under 3.5.", grad: "from-sky-500/30 to-blue-500/10" },
+  { id: "sevenupdown", name: "Seven Up Down", icon: "⬆️", tag: "5x", desc: "Two dice — under 7, over 7, or exactly 7.", grad: "from-orange-500/30 to-amber-500/10" },
+  { id: "colorwheel", name: "Color Wheel", icon: "🌈", tag: "14x", desc: "15 segments — red, black, or lucky green.", grad: "from-slate-500/30 to-zinc-500/10" },
+  { id: "numberrush", name: "Number Rush", icon: "🔟", tag: "9.5x", desc: "Pick 1–10 — exact hit pays 9.5x.", grad: "from-fuchsia-500/30 to-pink-500/10" },
+  { id: "diceroll", name: "Dice Roll", icon: "⚁", tag: "5.7x", desc: "Single die — exact number or over/under 3.5.", grad: "from-sky-500/30 to-blue-500/10" },
   { id: "fruitslots", name: "Fruit Slots", icon: "🍉", tag: "120x", desc: "Three fruit reels — watermelon triple pays 120x.", grad: "from-lime-500/30 to-green-500/10" },
-  { id: "hilodice", name: "Hi-Lo Dice", icon: "🎲", tag: "2.85x", desc: "Low 1–2, Mid 3–4, or High 5–6 — pays 2.85x.", grad: "from-teal-500/30 to-cyan-500/10" },
-  { id: "cardmatch", name: "Card Match", icon: "🃏", tag: "1.95x", desc: "Guess the color of the next card — red or black.", grad: "from-stone-500/30 to-neutral-500/10" },
+  { id: "hilodice", name: "Hi-Lo Dice", icon: "📊", tag: "2.85x", desc: "Low 1–2, Mid 3–4, or High 5–6 — pays 2.85x.", grad: "from-teal-500/30 to-cyan-500/10" },
+  { id: "cardmatch", name: "Card Match", icon: "🎨", tag: "1.95x", desc: "Guess the color of the next card — red or black.", grad: "from-stone-500/30 to-neutral-500/10" },
   { id: "treasure", name: "Treasure Hunt", icon: "🎁", tag: "25x", desc: "Open a chest — silver to the crown prize.", grad: "from-yellow-600/30 to-amber-600/10" },
   { id: "targetshot", name: "Target Shot", icon: "🏹", tag: "40x", desc: "Archery rings 0–10 — bullseye pays 40x.", grad: "from-zinc-500/30 to-stone-500/10" },
-  { id: "lucky7", name: "Lucky 7", icon: "7️⃣", tag: "100x", desc: "Three digits — 777 jackpot, pairs of 7s pay big.", grad: "from-red-500/30 to-orange-500/10" },
+  { id: "lucky7", name: "Lucky 7", icon: "🍀", tag: "50x", desc: "Three digits — 777 jackpot, pairs of 7s pay big.", grad: "from-red-500/30 to-orange-500/10" },
 ];
 
 export default function Home() {
   const [location, setLocation] = useLocation();
   const active = GAMES.find((g) => location === `/games/${g.id}`)?.id ?? null;
   const [showHistory, setShowHistory] = useState(false);
+  const [showRequests, setShowRequests] = useState(false);
+  const [muted, setMuted] = useState(isSoundMuted());
   const [showAuth, setShowAuth] = useState(false);
   const utils = trpc.useUtils();
 
@@ -117,6 +120,8 @@ export default function Home() {
                 <Button size="icon" variant="ghost" onClick={() => setShowHistory((s) => !s)} aria-label="History" title="History" className="text-white hover:bg-white/10">
                   <History className="h-5 w-5" />
                 </Button>
+                <Button size="icon" variant="ghost" onClick={() => setShowRequests(true)} aria-label="Virtual point requests" title="Virtual point requests" className="text-emerald-200 hover:bg-emerald-400/10"><Landmark className="h-5 w-5" /></Button>
+                <Button size="icon" variant="ghost" onClick={() => { const next = !muted; setMuted(next); setSoundMuted(next); }} aria-label={muted ? "Unmute sounds" : "Mute sounds"} title={muted ? "Unmute sounds" : "Mute sounds"} className="text-white hover:bg-white/10">{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</Button>
                 {meQ.data.role === "admin" && <Button size="icon" variant="ghost" onClick={() => setLocation("/admin")} aria-label="Owner admin panel" title="Owner admin panel" className="text-amber-200 hover:bg-amber-400/10"><Settings2 className="h-5 w-5" /></Button>}
               </>
             ) : (
@@ -242,12 +247,20 @@ export default function Home() {
                 </div>
               )}
 
-              <PaymentsPanel onBalance={onBalance} />
-
               <LobbyGrid onPick={(id) => setLocation(`/games/${id}`)} loggedIn settings={rules} />
             </div>
           )}
         </main>
+
+        {showRequests && meQ.data && (
+          <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-label="Virtual point requests">
+            <button type="button" aria-label="Close requests" onClick={() => setShowRequests(false)} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
+            <div className="relative h-full w-full max-w-md overflow-y-auto bg-[#0d1330] p-4 shadow-2xl animate-in slide-in-from-right duration-200">
+              <div className="mb-3 flex items-center justify-between"><h3 className="flex items-center gap-2 font-black"><Landmark className="h-4 w-4 text-emerald-300" /> Virtual point requests</h3><Button size="icon" variant="ghost" onClick={() => setShowRequests(false)} aria-label="Close" className="text-white hover:bg-white/10"><X className="h-5 w-5" /></Button></div>
+              <PaymentsPanel onBalance={onBalance} />
+            </div>
+          </div>
+        )}
 
         <footer className="mx-auto max-w-3xl px-4 pb-8 text-center text-[11px] leading-relaxed text-slate-500">
           Ayan Play uses virtual points only. Deposit/withdraw forms submit a manual review request — the app

@@ -33,6 +33,7 @@ const GAME_FIELDS: FieldDefinition[] = [
 
 const PRIZE_FIELDS: FieldDefinition[] = [
   { key: "profitFactor", label: "Published profit factor", description: "Visible to players. Scales the profit portion only; stake refunds, pushes, losses and random outcomes are unchanged.", min: 0.5, max: 1.5, step: 0.05, suffix: "×" },
+  { key: "maxPayoutMultiplier", label: "Safe maximum payout", description: "Hard server-side total-return ceiling for every game. This cap cannot exceed 50x.", min: 2, max: 50, step: 1, suffix: "×" },
 ];
 
 function Field({
@@ -275,7 +276,8 @@ export default function AdminPage() {
       && settings.refillThreshold >= 1 && settings.refillThreshold <= 10_000
       && settings.fishingSessionSeconds >= 15 && settings.fishingSessionSeconds <= 90
       && settings.animationSpeed >= 0.5 && settings.animationSpeed <= 1.5
-      && settings.profitFactor >= 0.5 && settings.profitFactor <= 1.5;
+      && settings.profitFactor >= 0.5 && settings.profitFactor <= 1.5
+      && settings.maxPayoutMultiplier >= 2 && settings.maxPayoutMultiplier <= 50;
   }, [settings]);
   const isDirty = Boolean(settingsQ.data && JSON.stringify(settings) !== JSON.stringify(settingsQ.data.settings));
   const busy = saveMut.isPending || resetMut.isPending;
@@ -322,6 +324,7 @@ export default function AdminPage() {
             <Metric label="Fishing round" value={`${settings.fishingSessionSeconds}s`} />
             <Metric label="Animation pace" value={`${settings.animationSpeed.toFixed(2)}×`} />
             <Metric label="Published profit factor" value={`${settings.profitFactor.toFixed(2)}×`} />
+            <Metric label="Safe payout cap" value={`${settings.maxPayoutMultiplier}×`} />
           </div>
         </div>
 

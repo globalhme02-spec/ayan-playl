@@ -95,7 +95,7 @@ export async function settleRound(
 ) {
   const settings = suppliedSettings ?? await getArcadeSettings();
   const basePayout = Math.floor(stake * payoutMultiplier);
-  const payout = scaleGrossPayout(stake, basePayout, settings.profitFactor);
+  const payout = scaleGrossPayout(stake, basePayout, settings.profitFactor, settings.maxPayoutMultiplier);
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
   if (!Number.isInteger(stake) || stake < settings.minStake || stake > settings.maxStake) {

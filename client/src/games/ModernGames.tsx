@@ -268,8 +268,8 @@ export function AndarBaharGame({ balance, onBalance }: Props) {
       </div>
       {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎉 ${result.winner.toUpperCase()} wins in ${result.cards} cards — +${result.payout} points!` : `😢 ${result.winner.toUpperCase()} wins in ${result.cards} cards — try again`}</ResultBanner>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setBet("andar")} className={`rounded-xl px-2 py-2.5 text-sm font-bold transition ${bet === "andar" ? "bg-sky-400 text-slate-950" : "bg-white/10 text-slate-100 hover:bg-white/20"}`}>Andar<span className="block text-[10px] opacity-70">0.9:1 net</span></button>
-        <button type="button" onClick={() => setBet("bahar")} className={`rounded-xl px-2 py-2.5 text-sm font-bold transition ${bet === "bahar" ? "bg-rose-400 text-slate-950" : "bg-white/10 text-slate-100 hover:bg-white/20"}`}>Bahar<span className="block text-[10px] opacity-70">0.9:1 net</span></button>
+        <button type="button" onClick={() => setBet("andar")} className={`rounded-xl px-2 py-2.5 text-sm font-bold transition ${bet === "andar" ? "bg-sky-400 text-slate-950" : "bg-white/10 text-slate-100 hover:bg-white/20"}`}>Andar<span className="block text-[10px] opacity-70">1.9x total return</span></button>
+        <button type="button" onClick={() => setBet("bahar")} className={`rounded-xl px-2 py-2.5 text-sm font-bold transition ${bet === "bahar" ? "bg-rose-400 text-slate-950" : "bg-white/10 text-slate-100 hover:bg-white/20"}`}>Bahar<span className="block text-[10px] opacity-70">1.9x total return</span></button>
       </div>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={busy} />
       <Button onClick={play} disabled={busy} className="h-14 w-full rounded-2xl bg-sky-500 text-lg font-black text-white hover:bg-sky-400 disabled:opacity-60">🃏 Deal</Button>

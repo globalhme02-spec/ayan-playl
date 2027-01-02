@@ -1,5 +1,11 @@
 let ctx: AudioContext | null = null;
+let muted = false;
+
+export function setSoundMuted(value: boolean) { muted = value; }
+export function isSoundMuted() { return muted; }
+
 function ac() {
+  if (muted) return null;
   if (!ctx) { try { ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); } catch { return null; } }
   return ctx;
 }

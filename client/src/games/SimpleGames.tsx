@@ -16,6 +16,7 @@ export function CrashGame({ balance, onBalance }: Props) {
   const [roundId, setRoundId] = useState<string | null>(null);
   const [crashAt, setCrashAt] = useState<number | null>(null);
   const [won, setWon] = useState(false);
+  const [autoCashout, setAutoCashout] = useState(2.0);
   const raf = useRef<number | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { animationSpeed, profitFactor } = usePublicGameSettings();
@@ -31,6 +32,7 @@ export function CrashGame({ balance, onBalance }: Props) {
     const elapsed = (performance.now() - startRef.current) / 1000;
     const m = Math.pow(1.06, elapsed * 2.2); // grows ~6% per 0.45s feel
     setMult(m);
+    if (autoCashout >= 1.01 && m >= autoCashout) { void cashout(); return; }
     raf.current = requestAnimationFrame(tick);
   };
 
@@ -83,9 +85,11 @@ export function CrashGame({ balance, onBalance }: Props) {
           {phase === "running" && "Cash out now!"}
           {phase === "done" && (won ? `You won! Crash point: ${crashAt?.toFixed(2)}x` : `Crashed at ${crashAt?.toFixed(2)}x — try again`)}
         </p>
+        {phase !== "idle" && <svg viewBox="0 0 320 70" className="mt-2 h-12 w-full" aria-label="Live multiplier curve"><polyline fill="none" stroke="#34d399" strokeWidth="4" points={`0,64 45,58 90,50 135,39 180,28 225,16 270,8 320,${Math.max(4, 70 - Math.min(64, mult * 5))}`} /></svg>}
         {phase === "running" && <p className="mt-1 text-lg font-bold text-emerald-300">+{(Math.floor(stake * mult) > stake ? stake + Math.round((Math.floor(stake * mult) - stake) * profitFactor) : Math.floor(stake * mult)).toLocaleString()} points</p>}
       </div>
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={phase === "running"} />
+      <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300">Auto-cashout at <input aria-label="Auto-cashout multiplier" type="number" min="1.01" max="50" step="0.1" value={autoCashout} disabled={phase === "running"} onChange={(e) => setAutoCashout(Math.max(1.01, Math.min(50, Number(e.target.value) || 1.01)))} className="ml-2 w-24 rounded-lg border border-emerald-300/30 bg-slate-950 px-2 py-1 text-right font-bold text-emerald-200" />×</label>
       {phase !== "running" ? (
         <Button onClick={start} disabled={startMut.isPending} className="h-14 w-full rounded-2xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300">🚀 Launch round</Button>
       ) : (
@@ -104,18 +108,25 @@ export function SlotsGame({ balance, onBalance }: Props) {
   const [reels, setReels] = useState<string[]>(["7️⃣", "💎", "⭐"]);
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<{ label: string; payout: number; mult: number } | null>(null);
+  const [cascadeStep, setCascadeStep] = useState(0);
+  const [combo, setCombo] = useState(1);
+  const [bonusBucket, setBonusBucket] = useState(0);
   const mut = trpc.games.slots.useMutation();
   const { animationSpeed } = usePublicGameSettings();
 
   const spin = async () => {
     setSpinning(true);
     setResult(null);
+    setCascadeStep(1);
+    setCombo((c) => c >= 3 ? 1 : c + 1);
+    setBonusBucket((b) => Math.min(100, b + 12));
     const iv = setInterval(() => setReels([0, 1, 2].map(() => SLOT_FACE[Math.floor(Math.random() * SLOT_FACE.length)])), 90);
     try {
       const r = await mut.mutateAsync({ stake });
       await new Promise((res) => setTimeout(res, motionDuration(700, animationSpeed)));
       clearInterval(iv);
       for (let i = 0; i < r.reels.length; i++) {
+        setCascadeStep(i + 2);
         setReels((current) => current.map((value, index) => index === i ? r.reels[i] : value));
         if (i < r.reels.length - 1) await new Promise((res) => setTimeout(res, motionDuration(220, animationSpeed)));
       }
@@ -135,7 +146,8 @@ export function SlotsGame({ balance, onBalance }: Props) {
           <div key={i} className={`flex h-24 w-20 items-center justify-center rounded-2xl border-2 bg-white text-5xl shadow-lg ${spinning ? "animate-bounce border-amber-300" : "border-white/30"}`}>{s}</div>
         ))}
       </div>
-      <p className="text-center text-xs text-slate-400">Three matching symbols win big · any pair pays 1.5x · 💎💎💎 = 75x · 7️⃣7️⃣7️⃣ = 200x</p>
+      <div className="grid grid-cols-2 gap-2 text-xs"><div className="rounded-xl border border-fuchsia-300/20 bg-fuchsia-400/10 p-2 text-fuchsia-100">Tumble chain <b className="float-right">×{combo}</b><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-fuchsia-300 transition-all" style={{ width: `${cascadeStep * 25}%` }} /></span></div><div className="rounded-xl border border-amber-300/20 bg-amber-400/10 p-2 text-amber-100">Bonus bucket <b className="float-right">{bonusBucket}%</b><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-amber-300 transition-all" style={{ width: `${bonusBucket}%` }} /></span></div></div>
+      <p className="text-center text-xs text-slate-400">Cascade reels collapse in stages · matched symbols build the combo and bonus bucket · safe cap 50x</p>
       {result && <ResultBanner win={result.payout > stake}>{result.payout > stake ? `🎉 ${result.label} — +${result.payout} points!` : result.payout > 0 ? `${result.label} — +${result.payout} points` : "😢 No win — spin again"}</ResultBanner>}
       <StakeBar stake={stake} setStake={setStake} balance={balance} disabled={spinning} />
       <Button onClick={spin} disabled={spinning} className="h-14 w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-lg font-black text-slate-950 hover:brightness-110">🎰 Spin</Button>

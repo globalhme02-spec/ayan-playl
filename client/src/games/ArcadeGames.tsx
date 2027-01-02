@@ -147,6 +147,7 @@ export function FishingGame({ balance, onBalance }: Props) {
   const [earned, setEarned] = useState(0);
   const [fishes, setFishes] = useState<Fish[]>([]);
   const [floaters, setFloaters] = useState<{ id: number; x: number; y: number; text: string; good: boolean }[]>([]);
+  const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
   const playingRef = useRef(false);
   const startMut = trpc.games.fishingStart.useMutation();
   const catchMut = trpc.games.fishingCatch.useMutation();
@@ -224,6 +225,9 @@ export function FishingGame({ balance, onBalance }: Props) {
       setFloaters((fl) => [...fl, { id, x: fx, y: fy, text: r.hit ? `+${r.payout}` : "Miss!", good: r.hit }]);
       setTimeout(() => setFloaters((fl) => fl.filter((x) => x.id !== id)), 900);
       if (r.hit) { playCoin(); vibrate(40);
+        const burstId = Date.now() + Math.random();
+        setBursts((bs) => [...bs, { id: burstId, x: fx, y: fy }]);
+        setTimeout(() => setBursts((bs) => bs.filter((b) => b.id !== burstId)), 800);
         setFishes((fs) => fs.map((x) => (x.id === f.id ? { ...x, x: 8 + Math.random() * 84, y: 8 + Math.random() * 76 } : x)));
       }
     } catch (e) { toast.error(e instanceof Error ? e.message : "Catch failed"); }
@@ -250,6 +254,7 @@ export function FishingGame({ balance, onBalance }: Props) {
             <p className="text-sm text-slate-300">🐠5 · 🐟10 · 🐡25 · 🦈60 · 🐳150 (× stake/100)</p>
           </div>
         )}
+        {bursts.map((b) => <span key={b.id} className="pointer-events-none absolute z-10 text-xl" style={{ left: `${b.x}%`, top: `${b.y}%` }}>🪙✨🪙</span>)}
         {floaters.map((f) => (
           <span key={f.id} className={`pointer-events-none absolute animate-bounce text-lg font-black ${f.good ? "text-emerald-300" : "text-rose-300"}`}
             style={{ left: `${f.x}%`, top: `${f.y}%`, transform: "translate(-50%,-50%)" }}>{f.text}</span>
