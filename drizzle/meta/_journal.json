@@ -36,6 +36,13 @@
       "when": 1798380292791,
       "tag": "0004_standalone_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798380392791,
+      "tag": "0005_visitor_sessions",
+      "breakpoints": true
     }
   ]
 }

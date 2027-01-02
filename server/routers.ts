@@ -12,6 +12,7 @@ import { createStandaloneUser, getUserByUsername } from "./db";
 import { adminRouter } from "./admin/router";
 import { gamesRouter } from "./games/router";
 import { paymentsRouter } from "./payments/router";
+import { analyticsRouter } from "./analytics/router";
 
 const credentialsInput = z.object({
   username: z.string().min(3).max(32),
@@ -41,6 +42,7 @@ export const appRouter = router({
   system: systemRouter,
   games: gamesRouter,
   payments: paymentsRouter,
+  analytics: analyticsRouter,
   admin: adminRouter,
   auth: router({
     // Never return passwordHash (or the raw DB row) to the browser.

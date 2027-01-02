@@ -133,3 +133,14 @@ export const paymentAuditLog = mysqlTable("payment_audit_log", {
 });
 
 export type PaymentAuditEntry = typeof paymentAuditLog.$inferSelect;
+
+/** Anonymous/session visitor heartbeat used for first-party admin metrics. */
+export const visitorSessions = mysqlTable("visitor_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  visitorKey: varchar("visitorKey", { length: 64 }).notNull().unique(),
+  userId: int("userId"),
+  firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
+  lastSeenAt: timestamp("lastSeenAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type VisitorSession = typeof visitorSessions.$inferSelect;

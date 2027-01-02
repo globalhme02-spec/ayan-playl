@@ -13,6 +13,7 @@ import {
   listRecentAudit,
   reviewPaymentRequest,
 } from "../payments/service";
+import { getAdminMetrics } from "../analytics/service";
 
 function mapReviewError(error: unknown): never {
   if (error instanceof PaymentError) {
@@ -25,6 +26,7 @@ function mapReviewError(error: unknown): never {
 }
 
 export const adminRouter = router({
+  metrics: adminProcedure.query(() => getAdminMetrics()),
   settings: router({
     read: adminProcedure.query(() => getArcadeSettingsForAdmin()),
     save: adminProcedure

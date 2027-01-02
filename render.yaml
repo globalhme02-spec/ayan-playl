@@ -25,5 +25,8 @@ services:
         value: https://ayan-play.onrender.com
       - key: BETTER_AUTH_URL
         value: https://ayan-play.onrender.com
+      # Optional: injected into the Vite client bundle during Render build.
+      - key: VITE_GA4_MEASUREMENT_ID
+        sync: false
       - key: MANUS_JWT_SECRET
         generateValue: true

@@ -4,6 +4,8 @@ import NotFound from "@/pages/NotFound";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { Route, Switch } from "wouter";
+import { trpc } from "@/lib/trpc";
+import { getVisitorKey, initializeGA4 } from "./lib/analytics";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -38,9 +40,16 @@ function Router() {
 // - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
+  const visitMut = trpc.analytics.recordVisit.useMutation();
+
   useEffect(() => {
     const message = loginErrorMessage();
     if (message) toast.error(message);
+    initializeGA4();
+    visitMut.mutate({ visitorKey: getVisitorKey() });
+    // One heartbeat per browser session is enough for unique visitor counts;
+    // admin metrics use the latest recorded session timestamp.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

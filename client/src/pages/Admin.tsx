@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
-import { ArrowLeft, Check, Landmark, LockKeyhole, Save, RotateCcw, Settings2, X } from "lucide-react";
+import { Activity, ArrowLeft, Check, Eye, Gamepad2, Landmark, LockKeyhole, Save, RotateCcw, Settings2, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -328,6 +328,8 @@ export default function AdminPage() {
           </div>
         </div>
 
+        <AnalyticsMetrics />
+
         <PaymentReviews />
 
         {settingsQ.isPending ? <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-400">Loading server settings…</div>
@@ -360,6 +362,48 @@ export default function AdminPage() {
       </div>
     </PageShell>
   );
+}
+
+function AnalyticsMetrics() {
+  const metricsQ = trpc.admin.metrics.useQuery(undefined, {
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+
+  if (metricsQ.isPending) {
+    return <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5 text-sm text-slate-400">Loading DB activity metrics…</section>;
+  }
+  if (metricsQ.isError) {
+    return <section role="alert" className="rounded-3xl border border-rose-400/30 bg-rose-500/10 p-5 text-sm text-rose-200">Could not load DB activity metrics: {metricsQ.error.message}</section>;
+  }
+
+  const metrics = metricsQ.data;
+  return (
+    <section className="rounded-3xl border border-sky-300/20 bg-gradient-to-br from-sky-500/10 to-indigo-500/10 p-4 sm:p-5" aria-labelledby="activity-metrics-title">
+      <div className="flex items-start gap-3">
+        <div className="rounded-2xl bg-sky-400/15 p-3 text-sky-200"><Activity className="h-5 w-5" /></div>
+        <div>
+          <h2 id="activity-metrics-title" className="text-lg font-black text-white">DB activity overview</h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">First-party visitor sessions, authenticated players and settled virtual-points rounds. Active means activity during the last {metrics.activeWindowMinutes} minutes.</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <MetricIcon label="Unique visitors" value={metrics.totalVisitors.toLocaleString()} icon={<Eye className="h-4 w-4" />} />
+        <MetricIcon label="Active visitors" value={metrics.activeVisitors15m.toLocaleString()} icon={<Activity className="h-4 w-4" />} />
+        <MetricIcon label="Registered players" value={metrics.registeredPlayers.toLocaleString()} icon={<Users className="h-4 w-4" />} />
+        <MetricIcon label="Players who played" value={metrics.playersWhoPlayed.toLocaleString()} icon={<Gamepad2 className="h-4 w-4" />} />
+        <MetricIcon label="Active players" value={metrics.activePlayers15m.toLocaleString()} icon={<Gamepad2 className="h-4 w-4" />} />
+        <Metric label="Total rounds" value={metrics.totalRounds.toLocaleString()} />
+        <Metric label="Rounds last 15m" value={metrics.roundsLast15m.toLocaleString()} />
+        <Metric label="Pending requests" value={metrics.pendingRequests.toLocaleString()} />
+      </div>
+      <p className="mt-3 text-[11px] text-slate-500">GA4 is optional and initializes only when <code>VITE_GA4_MEASUREMENT_ID</code> is supplied at frontend build time.</p>
+    </section>
+  );
+}
+
+function MetricIcon({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+  return <div className="rounded-xl border border-sky-200/10 bg-slate-950/40 p-3"><span className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500">{icon}{label}</span><b className="mt-1 block truncate tabular-nums text-sky-100">{value}</b></div>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
