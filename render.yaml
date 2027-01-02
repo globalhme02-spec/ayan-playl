@@ -19,5 +19,11 @@ services:
         sync: false
       - key: ADMIN_USERNAME
         sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: APP_URL
+        value: https://ayan-play.onrender.com
+      - key: BETTER_AUTH_URL
+        value: https://ayan-play.onrender.com
       - key: MANUS_JWT_SECRET
         generateValue: true
